@@ -92,7 +92,7 @@ export default function Home() {
   playsInline
   poster="/mosco-poster.jpg"
 <
-  <source src="/mosco-advert.mp4" type="video/mp4" />
+  <source src="/mosco-developer-advert.mp4" type="video/mp4" />
   </video>
         
           <p className="eyebrow">HELLO, I'M MOSCO</p>
@@ -203,7 +203,7 @@ export default function Home() {
   <div className="about-grid">
     <div className="bio-photo-wrapper">
       <img
-        src="/mosco-profile.png"
+        src="/file_000000004c7481f4b0cf928aacca08cb.png"
         alt="Moses, founder of MOSCO Developer"
         className="bio-photo"
       />
