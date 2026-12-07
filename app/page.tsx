@@ -91,7 +91,7 @@ export default function Home() {
   muted
   loop
   playsInline
-  poster="/mosco-poster.jpg"
+  poster="/file_0000000005e882108d4ee70f27d59f55.jpg"
 >
   <source
     src="/mosco-developer-advert.mp4"
