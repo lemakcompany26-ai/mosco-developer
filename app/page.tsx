@@ -84,16 +84,21 @@ export default function Home() {
             <span className="pulse" />
             AVAILABLE FOR NEW PROJECTS
           </div>
-  <video>
+  
+<video
   className="hero-background-video"
   autoPlay
   muted
   loop
   playsInline
   poster="/mosco-poster.jpg"
-<
-  <source src="/mosco-developer-advert.mp4" type="video/mp4" />
-  </video>
+>
+  <source
+    src="/mosco-developer-advert.mp4"
+    type="video/mp4"
+  />
+</video>
+
         
           <p className="eyebrow">HELLO, I'M MOSCO</p>
 
