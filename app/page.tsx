@@ -91,6 +91,7 @@ export default function Home() {
   loop
   playsInline
   poster="/mosco-poster.jpg"
+<
   <source src="/mosco-advert.mp4" type="video/mp4" />
   </video>
         
@@ -195,39 +196,50 @@ export default function Home() {
       </section>
 
       {/* ABOUT PREVIEW */}
-      <section className="section about">
-        <div className="section-label">
-          01 / ABOUT MOSCO
-        </div>
+      
+<section className="section about" id="about">
+  <div className="section-label">01 / ABOUT ME</div>
 
-        <div className="about-grid">
-          <div>
-            <h2>
-              More than code.
-              <br />
-              <span className="blue">I build solutions.</span>
-            </h2>
-          </div>
+  <div className="about-grid">
+    <div className="bio-photo-wrapper">
+      <img
+        src="/mosco-profile.png"
+        alt="Moses, founder of MOSCO Developer"
+        className="bio-photo"
+      />
+      <div className="bio-photo-caption">
+        <span className="pulse" />
+        MOSCO DEVELOPER
+      </div>
+    </div>
 
-          <div>
-            <p className="large-copy">
-              I'm Moses, the developer behind MOSCO Developer.
-              I enjoy transforming ideas into practical digital
-              products, from beautiful interfaces to backend systems.
-            </p>
+    <div className="bio-content">
+      <p className="eyebrow">THE DEVELOPER BEHIND THE BRAND</p>
 
-            <p className="muted">
-              My focus is on maintainable code, responsive experiences
-              and integrating the technologies businesses need to
-              operate online.
-            </p>
+      <h2>
+        I'm Moses.<br />
+        <span className="blue">I build solutions.</span>
+      </h2>
 
-            <Link href="/about" className="text-link">
-              Discover more about me ↗
-            </Link>
-          </div>
-        </div>
-      </section>
+      <p className="large-copy">
+        I'm the developer behind MOSCO Developer, passionate
+        about transforming ideas into powerful digital products.
+      </p>
+
+      <p className="muted">
+        I build modern websites, full-stack applications,
+        e-commerce platforms, APIs and digital solutions.
+        My goal is to help businesses turn their ideas into
+        reliable and practical technology.
+      </p>
+
+      <a href="#contact" className="button primary">
+        Work With Me ↗
+      </a>
+    </div>
+  </div>
+</section>
+
 
       {/* SERVICES PREVIEW */}
       <section className="section services">
