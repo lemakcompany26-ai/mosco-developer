@@ -1,9 +1,6 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import VideoTestimonials, {
-  HeroBackgroundVideo
-} from "@/components/HomeMedia";
 
 export const metadata: Metadata = {
   title: "MOSCO Developer | Full-Stack Web Developer",
