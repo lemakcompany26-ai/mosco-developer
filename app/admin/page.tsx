@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState, FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "../../lib/supabase-browser";
 
 type Tab = "overview" | "enquiries" | "projects" | "testimonials" | "reviews";
@@ -27,6 +27,7 @@ type Project = {
   technologies: string[];
   status: string;
   live_url: string | null;
+  created_at?: string;
 };
 
 type Testimonial = {
@@ -36,6 +37,7 @@ type Testimonial = {
   video_url: string;
   storage_path: string | null;
   is_published: boolean;
+  created_at?: string;
 };
 
 type Review = {
@@ -47,9 +49,15 @@ type Review = {
   created_at: string;
 };
 
+type AuthUser = {
+  id: string;
+  email: string;
+};
+
 export default function AdminPage() {
-  const [userEmail, setUserEmail] = useState("");
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [adminId, setAdminId] = useState("");
+  const [userEmail, setUserEmail] = useState("");
   const [checking, setChecking] = useState(true);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<Tab>("overview");
@@ -61,7 +69,7 @@ export default function AdminPage() {
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState("developer.mosco.dev@gmail.com");
   const [password, setPassword] = useState("");
 
   const [projectForm, setProjectForm] = useState({
@@ -77,85 +85,147 @@ export default function AdminPage() {
   const [clientLocation, setClientLocation] = useState("");
   const [videoFile, setVideoFile] = useState<File | null>(null);
 
+  // Listen for the initial Supabase session and future login/logout events.
+  useEffect(() => {
+    let active = true;
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+
+      if (session?.user) {
+        setAuthUser({
+          id: session.user.id,
+          email: session.user.email || "",
+        });
+      } else {
+        setAuthUser(null);
+        setAdminId("");
+        setUserEmail("");
+        setChecking(false);
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError("");
 
-    const [e, p, t, r] = await Promise.all([
-      supabase.from("project_enquiries").select("*").order("created_at", { ascending: false }),
-      supabase.from("portfolio_projects").select("*").order("created_at", { ascending: false }),
-      supabase.from("video_testimonials").select("*").order("created_at", { ascending: false }),
-      supabase.from("client_reviews").select("*").order("created_at", { ascending: false }),
-    ]);
+    try {
+      const [e, p, t, r] = await Promise.all([
+        supabase.from("project_enquiries").select("*").order("created_at", { ascending: false }),
+        supabase.from("portfolio_projects").select("*").order("created_at", { ascending: false }),
+        supabase.from("video_testimonials").select("*").order("created_at", { ascending: false }),
+        supabase.from("client_reviews").select("*").order("created_at", { ascending: false }),
+      ]);
 
-    const failed = [e, p, t, r].find((result) => result.error);
+      const failures = [
+        ["Project enquiries", e.error],
+        ["Portfolio projects", p.error],
+        ["Video testimonials", t.error],
+        ["Client reviews", r.error],
+      ].filter((item) => item[1]);
 
-    if (failed?.error) {
-      setError(failed.error.message);
-    } else {
       setEnquiries(e.data || []);
       setProjects(p.data || []);
       setTestimonials(t.data || []);
       setReviews(r.data || []);
-    }
 
-    setLoading(false);
+      if (failures.length) {
+        setError(
+          failures
+            .map(([name, err]) => `${name}: ${(err as Error).message}`)
+            .join(" | ")
+        );
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load dashboard data.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-const verifyAdmin = useCallback(async (
-  userId: string,
-  userEmailAddress: string
-) => {
-  setChecking(true);
-  setError("");
+  // Verify the signed-in user against the admin_users table.
+  useEffect(() => {
+    let active = true;
 
-  const { data, error: adminError } = await supabase
-    .from("admin_users")
-    .select("user_id, email")
-    .eq("user_id", userId)
-    .maybeSingle();
+    async function checkAdmin() {
+      if (!authUser) return;
 
-  if (adminError) {
-    console.error("Admin authorization query failed:", adminError);
-    setError(
-      `Admin verification failed: ${adminError.message} (${adminError.code || "unknown"})`
-    );
-    setChecking(false);
-    return;
-  }
+      setChecking(true);
+      setError("");
 
-  if (!data) {
-    console.error("No admin record found for:", userId);
-    setError("No administrator record found for this account.");
-    setChecking(false);
-    return;
-  }
+      const { data, error: adminError } = await supabase
+        .from("admin_users")
+        .select("user_id, email")
+        .eq("user_id", authUser.id)
+        .maybeSingle();
 
-  setAdminId(userId);
-  setUserEmail(userEmailAddress);
-  setChecking(false);
+      if (!active) return;
 
-  await loadDashboard();
-}, [loadDashboard]);
+      if (adminError) {
+        setAdminId("");
+        setUserEmail("");
+        setError(
+          `Administrator verification failed: ${adminError.message}`
+        );
+        setChecking(false);
+        return;
+      }
+
+      if (!data) {
+        setAdminId("");
+        setUserEmail("");
+        setError("Your account is signed in but is not authorized as an administrator.");
+        setChecking(false);
+        return;
+      }
+
+      setAdminId(authUser.id);
+      setUserEmail(authUser.email);
+      setChecking(false);
+
+      await loadDashboard();
+    }
+
+    void checkAdmin();
+
+    return () => {
+      active = false;
+    };
+  }, [authUser, loadDashboard]);
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setNotice("");
     setLoading(true);
 
     const { error: loginError } = await supabase.auth.signInWithPassword({
-      email,
+      email: email.trim(),
       password,
     });
 
-    if (loginError) setError(loginError.message);
+    if (loginError) {
+      setError(loginError.message);
+    }
+
     setLoading(false);
   }
 
   async function logout() {
     await supabase.auth.signOut();
+    setAuthUser(null);
     setAdminId("");
     setUserEmail("");
+    setPassword("");
+    setTab("overview");
   }
 
   async function updateEnquiry(id: string, status: string) {
@@ -176,6 +246,7 @@ const verifyAdmin = useCallback(async (
   async function addProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setNotice("");
 
     const { error } = await supabase.from("portfolio_projects").insert({
       title: projectForm.title.trim(),
@@ -203,7 +274,7 @@ const verifyAdmin = useCallback(async (
       live_url: "",
     });
 
-    setNotice("Portfolio project added.");
+    setNotice("Portfolio project added successfully.");
     await loadDashboard();
   }
 
@@ -230,12 +301,12 @@ const verifyAdmin = useCallback(async (
     setNotice("");
 
     if (!videoFile) {
-      setError("Choose a video first.");
+      setError("Please select a video.");
       return;
     }
 
     if (!videoFile.type.startsWith("video/")) {
-      setError("Please choose a video file.");
+      setError("Please select a valid video file.");
       return;
     }
 
@@ -289,7 +360,7 @@ const verifyAdmin = useCallback(async (
     setClientName("");
     setClientLocation("");
     setVideoFile(null);
-    setNotice("Video testimonial uploaded and published.");
+    setNotice("Client video uploaded and published.");
     setLoading(false);
     await loadDashboard();
   }
@@ -300,12 +371,16 @@ const verifyAdmin = useCallback(async (
       .update({ is_published: !item.is_published })
       .eq("id", item.id);
 
-    if (error) setError(error.message);
-    else await loadDashboard();
+    if (error) {
+      setError(error.message);
+      return;
+    }
+
+    await loadDashboard();
   }
 
   async function deleteTestimonial(item: Testimonial) {
-    if (!window.confirm("Delete this video testimonial?")) return;
+    if (!window.confirm("Delete this client testimonial?")) return;
 
     const { error } = await supabase
       .from("video_testimonials")
@@ -318,9 +393,13 @@ const verifyAdmin = useCallback(async (
     }
 
     if (item.storage_path) {
-      await supabase.storage
+      const { error: storageError } = await supabase.storage
         .from("client-testimonials")
         .remove([item.storage_path]);
+
+      if (storageError) {
+        setError(`Database record deleted, but video removal failed: ${storageError.message}`);
+      }
     }
 
     setNotice("Testimonial deleted.");
@@ -333,24 +412,41 @@ const verifyAdmin = useCallback(async (
       .update({ is_published: !item.is_published })
       .eq("id", item.id);
 
-    if (error) setError(error.message);
-    else await loadDashboard();
+    if (error) {
+      setError(error.message);
+      return;
+    }
+
+    await loadDashboard();
   }
 
   async function deleteReview(id: string) {
-    if (!window.confirm("Delete this review?")) return;
+    if (!window.confirm("Delete this client review?")) return;
 
     const { error } = await supabase
       .from("client_reviews")
       .delete()
       .eq("id", id);
 
-    if (error) setError(error.message);
-    else await loadDashboard();
+    if (error) {
+      setError(error.message);
+      return;
+    }
+
+    setNotice("Review deleted.");
+    await loadDashboard();
   }
 
   if (checking) {
-    return <div className="admin-loading">Checking administrator access...</div>;
+    return (
+      <main className="admin-login-page">
+        <div className="admin-login-card">
+          <div className="admin-logo">M</div>
+          <h1>Checking administrator access...</h1>
+          <p className="admin-muted">Connecting to MOSCO Developer workspace.</p>
+        </div>
+      </main>
+    );
   }
 
   if (!adminId) {
@@ -382,11 +478,12 @@ const verifyAdmin = useCallback(async (
             required
           />
 
-          <button className="admin-primary" disabled={loading}>
+          <button className="admin-primary" type="submit" disabled={loading}>
             {loading ? "Signing in..." : "Sign In →"}
           </button>
 
           {error && <p className="admin-error">{error}</p>}
+
           <a href="/" className="admin-back">← Back to website</a>
         </form>
       </main>
@@ -412,6 +509,7 @@ const verifyAdmin = useCallback(async (
         ] as [Tab, string, string][]).map(([key, icon, label]) => (
           <button
             key={key}
+            type="button"
             className={`admin-nav-item ${tab === key ? "active" : ""}`}
             onClick={() => setTab(key)}
           >
@@ -421,7 +519,9 @@ const verifyAdmin = useCallback(async (
 
         <div className="admin-sidebar-bottom">
           <span className="admin-user-email">{userEmail}</span>
-          <button className="admin-logout" onClick={logout}>Sign out ↗</button>
+          <button type="button" className="admin-logout" onClick={logout}>
+            Sign out ↗
+          </button>
           <a href="/" className="admin-back">View website ↗</a>
         </div>
       </aside>
@@ -438,14 +538,14 @@ const verifyAdmin = useCallback(async (
               {tab === "reviews" && "Client reviews"}
             </h1>
           </div>
-          <button className="admin-refresh" onClick={loadDashboard}>
+
+          <button type="button" className="admin-refresh" onClick={loadDashboard}>
             ↻ Refresh
           </button>
         </header>
 
         {error && <div className="admin-alert error">{error}</div>}
         {notice && <div className="admin-alert success">{notice}</div>}
-
         {loading && <p className="admin-muted">Loading...</p>}
 
         {tab === "overview" && (
@@ -528,9 +628,7 @@ const verifyAdmin = useCallback(async (
                 <p className="admin-description">{item.project_details}</p>
               </article>
             ))}
-            {enquiries.length === 0 && (
-              <p className="admin-muted">No enquiries yet.</p>
-            )}
+            {enquiries.length === 0 && <p className="admin-muted">No enquiries yet.</p>}
           </div>
         )}
 
@@ -566,8 +664,8 @@ const verifyAdmin = useCallback(async (
                   <option>Live</option>
                 </select>
                 <input
-                  placeholder="Live project URL (optional)"
                   type="url"
+                  placeholder="Live project URL (optional)"
                   value={projectForm.live_url}
                   onChange={(e) => setProjectForm({ ...projectForm, live_url: e.target.value })}
                 />
@@ -578,7 +676,7 @@ const verifyAdmin = useCallback(async (
                 onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })}
                 required
               />
-              <button className="admin-primary">Save project</button>
+              <button className="admin-primary" type="submit">Save project</button>
             </form>
 
             <div className="admin-panel">
@@ -589,7 +687,7 @@ const verifyAdmin = useCallback(async (
                     <strong>{project.title}</strong>
                     <p>{project.category} · {project.status}</p>
                   </div>
-                  <button className="admin-danger" onClick={() => deleteProject(project.id)}>
+                  <button type="button" className="admin-danger" onClick={() => deleteProject(project.id)}>
                     Delete
                   </button>
                 </div>
@@ -604,7 +702,7 @@ const verifyAdmin = useCallback(async (
             <form className="admin-panel admin-form" onSubmit={uploadTestimonial}>
               <h2>Upload a client video</h2>
               <p className="admin-muted">
-                Upload genuine client testimonials. Add the client's name and location.
+                Upload genuine client testimonials with the client's name and location.
               </p>
               <div className="admin-form-grid">
                 <input
@@ -621,7 +719,7 @@ const verifyAdmin = useCallback(async (
                 />
               </div>
               <label className="admin-file-label">
-                Select video (MP4, WebM or MOV · maximum 50 MB)
+                Select video (maximum 50 MB)
                 <input
                   type="file"
                   accept="video/mp4,video/webm,video/quicktime"
@@ -629,13 +727,13 @@ const verifyAdmin = useCallback(async (
                   required
                 />
               </label>
-              <button className="admin-primary" disabled={loading}>
+              <button className="admin-primary" type="submit" disabled={loading}>
                 {loading ? "Uploading video..." : "Upload and publish video"}
               </button>
             </form>
 
             <div className="admin-panel">
-              <h2>Published and saved testimonials</h2>
+              <h2>Saved testimonials</h2>
               {testimonials.map((item) => (
                 <div className="admin-testimonial" key={item.id}>
                   <video src={item.video_url} controls preload="metadata" />
@@ -648,10 +746,10 @@ const verifyAdmin = useCallback(async (
                       </span>
                     </div>
                     <div className="admin-actions">
-                      <button className="admin-refresh" onClick={() => toggleTestimonial(item)}>
+                      <button type="button" className="admin-refresh" onClick={() => toggleTestimonial(item)}>
                         {item.is_published ? "Hide" : "Publish"}
                       </button>
-                      <button className="admin-danger" onClick={() => deleteTestimonial(item)}>
+                      <button type="button" className="admin-danger" onClick={() => deleteTestimonial(item)}>
                         Delete
                       </button>
                     </div>
@@ -674,23 +772,22 @@ const verifyAdmin = useCallback(async (
                   <strong>{item.client_name}</strong>
                   <p>{item.location}</p>
                   <span className="review-rating">
-                    {"★".repeat(item.rating)}{"☆".repeat(5 - item.rating)}
+                    {"★".repeat(Math.max(0, Math.min(5, item.rating)))}
+                    {"☆".repeat(5 - Math.max(0, Math.min(5, item.rating)))}
                   </span>
                   <p>{item.is_published ? "Published" : "Awaiting approval"}</p>
                 </div>
                 <div className="admin-actions">
-                  <button className="admin-refresh" onClick={() => toggleReview(item)}>
+                  <button type="button" className="admin-refresh" onClick={() => toggleReview(item)}>
                     {item.is_published ? "Hide" : "Approve"}
                   </button>
-                  <button className="admin-danger" onClick={() => deleteReview(item.id)}>
+                  <button type="button" className="admin-danger" onClick={() => deleteReview(item.id)}>
                     Delete
                   </button>
                 </div>
               </div>
             ))}
-            {reviews.length === 0 && (
-              <p className="admin-muted">No client reviews submitted yet.</p>
-            )}
+            {reviews.length === 0 && <p className="admin-muted">No client reviews submitted yet.</p>}
           </div>
         )}
       </section>
