@@ -138,7 +138,7 @@ const verifyAdmin = useCallback(async (
   await loadDashboard();
 }, [loadDashboard]);
 
-  async function login login(event: FormEvent<HTMLFormElement>) {
+  async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setLoading(true);
