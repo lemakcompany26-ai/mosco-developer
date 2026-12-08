@@ -1,6 +1,9 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import VideoTestimonials, {
+  HeroBackgroundVideo
+} from "@/components/HomeMedia";
 
 export const metadata: Metadata = {
   title: "MOSCO Developer | Full-Stack Web Developer",
@@ -79,27 +82,14 @@ export default function Home() {
     <main>
       {/* HERO */}
       <section className="hero">
+        <HeroBackgroundVideo />
+
         <div className="hero-content">
           <div className="availability">
             <span className="pulse" />
             AVAILABLE FOR NEW PROJECTS
           </div>
-  
-<video
-  className="hero-background-video"
-  autoPlay
-  muted
-  loop
-  playsInline
-  poster="/file_0000000005e882108d4ee70f27d59f55.jpg"
->
-  <source
-    src="/donatello-9f08efed-734c-4d7a-8fe7-e2d10192b8e7.mp4"
-    type="video/mp4"
-  />
-</video>
 
-        
           <p className="eyebrow">HELLO, I'M MOSCO</p>
 
           <h1>
@@ -201,50 +191,49 @@ export default function Home() {
       </section>
 
       {/* ABOUT PREVIEW */}
-      
-<section className="section about" id="about">
-  <div className="section-label">01 / ABOUT ME</div>
+      <section className="section about" id="about">
+        <div className="section-label">01 / ABOUT ME</div>
 
-  <div className="about-grid">
-    <div className="bio-photo-wrapper">
-      <img
-        src="/file_000000004c7481f4b0cf928aacca08cb.png"
-        alt="Moses, founder of MOSCO Developer"
-        className="bio-photo"
-      />
-      <div className="bio-photo-caption">
-        <span className="pulse" />
-        MOSCO DEVELOPER
-      </div>
-    </div>
+        <div className="about-grid">
+          <div className="bio-photo-wrapper">
+            <img
+              src="/file_000000004c7481f4b0cf928aacca08cb.png"
+              alt="Moses, founder of MOSCO Developer"
+              className="bio-photo"
+            />
 
-    <div className="bio-content">
-      <p className="eyebrow">THE DEVELOPER BEHIND THE BRAND</p>
+            <div className="bio-photo-caption">
+              <span className="pulse" />
+              MOSCO DEVELOPER
+            </div>
+          </div>
 
-      <h2>
-        I'm Moses.<br />
-        <span className="blue">I build solutions.</span>
-      </h2>
+          <div className="bio-content">
+            <p className="eyebrow">THE DEVELOPER BEHIND THE BRAND</p>
 
-      <p className="large-copy">
-        I'm the developer behind MOSCO Developer, passionate
-        about transforming ideas into powerful digital products.
-      </p>
+            <h2>
+              I'm Moses.<br />
+              <span className="blue">I build solutions.</span>
+            </h2>
 
-      <p className="muted">
-        I build modern websites, full-stack applications,
-        e-commerce platforms, APIs and digital solutions.
-        My goal is to help businesses turn their ideas into
-        reliable and practical technology.
-      </p>
+            <p className="large-copy">
+              I'm the developer behind MOSCO Developer, passionate
+              about transforming ideas into powerful digital products.
+            </p>
 
-      <a href="#contact" className="button primary">
-        Work With Me ↗
-      </a>
-    </div>
-  </div>
-</section>
+            <p className="muted">
+              I build modern websites, full-stack applications,
+              e-commerce platforms, APIs and digital solutions.
+              My goal is to help businesses turn their ideas into
+              reliable and practical technology.
+            </p>
 
+            <a href="#contact" className="button primary">
+              Work With Me ↗
+            </a>
+          </div>
+        </div>
+      </section>
 
       {/* SERVICES PREVIEW */}
       <section className="section services">
@@ -369,30 +358,13 @@ export default function Home() {
         </div>
       </section>
 
-      {/* REVIEWS PREVIEW */}
-      <section className="section reviews">
+      {/* LIVE VIDEO TESTIMONIALS */}
+      <section className="section reviews" id="testimonials">
         <div className="section-label">
-          05 / CLIENT FEEDBACK
+          05 / CLIENT TESTIMONIALS
         </div>
 
-        <h2>
-          Trust is built through
-          <br />
-          <span className="blue">real experiences.</span>
-        </h2>
-
-        <div className="review-placeholder">
-          <h3>Real client stories belong here.</h3>
-
-          <p>
-            Genuine client reviews and video testimonials will
-            be published here as they become available.
-          </p>
-
-          <span className="review-note">
-            Authentic feedback only
-          </span>
-        </div>
+        <VideoTestimonials />
 
         <Link href="/reviews" className="text-link">
           Read client reviews ↗
@@ -400,7 +372,7 @@ export default function Home() {
       </section>
 
       {/* CONTACT */}
-      <section className="contact-section">
+      <section className="contact-section" id="contact">
         <div className="section-label">
           06 / LET'S WORK TOGETHER
         </div>
@@ -416,6 +388,15 @@ export default function Home() {
           into something real.
         </p>
 
+        <a
+  href="https://wa.me/2349030108446?text=Hello%20MOSCO%20Developer%2C%20I%20would%20like%20to%20discuss%20a%20project."
+  target="_blank"
+  rel="noopener noreferrer"
+  className="inline-flex items-center justify-center rounded-xl border border-blue-500 px-6 py-4 font-semibold text-blue-400 transition hover:bg-blue-600 hover:text-white"
+>
+  Discuss a Project on WhatsApp ↗
+</a>
+        
         <Link href="/contact" className="button primary">
           Start a Project ↗
         </Link>
