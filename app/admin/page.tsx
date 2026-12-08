@@ -47,7 +47,7 @@ type Review = {
   client_name: string;
   location: string;
   rating: number;
-  review_text: string | null;
+  photo_url: string | null;
   approved: boolean;
   created_at: string;
 };
@@ -491,16 +491,24 @@ export default function AdminPage() {
     else await loadDashboard();
   }
 
-  async function deleteReview(id: string) {
-    if (!window.confirm("Delete this review?")) return;
+  async function toggleReview(item: Review) {
+  const { error } = await supabase
+    .from("client_reviews")
+    .update({ approved: !item.approved })
+    .eq("id", item.id);
 
-    const { error } = await supabase
-      .from("client_reviews")
-      .delete()
-      .eq("id", id);
+  if (error) {
+    setError(error.message);
+    return;
+  }
 
-    if (error) setError(error.message);
-    else await loadDashboard();
+  setNotice(
+    item.approved
+      ? "Review hidden from the public website."
+      : "Review published successfully."
+  );
+
+  await loadDashboard();
   }
 
   const panel =
@@ -968,35 +976,65 @@ export default function AdminPage() {
             </div>
           </>
         )}
-
+        
         {tab === "reviews" && (
-          <div className={panel}>
-            <h2 className="mb-5 text-xl font-bold">Client reviews</h2>
+  <div className="admin-panel">
+    <h2>Manage client reviews</h2>
 
-            {reviews.map((item) => (
-              <div key={item.id} className="mb-5 border-b border-white/10 pb-5">
-                <p className="font-semibold">{item.client_name}</p>
-                <p className="text-sm text-slate-400">{item.location}</p>
-                <p className="my-2 text-yellow-400">
-                  {"★".repeat(item.rating)}
-                  {"☆".repeat(5 - item.rating)}
-                </p>
-                <p className="text-sm text-slate-300">{item.review_text}</p>
-                <p className="mt-2 text-xs text-slate-500">
-                  {item.approved ? "Approved" : "Awaiting approval"}
-                </p>
-                <div className="mt-3 flex gap-2">
-                  <button onClick={() => toggleReview(item)} className={secondary}>
-                    {item.approved ? "Hide review" : "Approve review"}
-                  </button>
-                  <button onClick={() => deleteReview(item.id)} className={danger}>
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ))}
+    {reviews.map((item) => (
+      <div className="admin-list-row" key={item.id}>
+        <div className="flex items-center gap-4">
+          {item.photo_url && (
+            <img
+              src={item.photo_url}
+              alt={item.client_name}
+              className="h-16 w-16 rounded-full object-cover"
+            />
+          )}
 
-            {reviews.length === 0 && (
+          <div>
+            <strong>{item.client_name}</strong>
+            <p>{item.location}</p>
+
+            <span className="review-rating">
+              {"★".repeat(item.rating)}
+              {"☆".repeat(5 - item.rating)}
+            </span>
+
+            <p>
+              {item.approved
+                ? "Published on website"
+                : "Awaiting publication"}
+            </p>
+          </div>
+        </div>
+
+        <div className="admin-actions">
+          <button
+            className="admin-refresh"
+            onClick={() => toggleReview(item)}
+          >
+            {item.approved ? "Hide review" : "Publish review"}
+          </button>
+
+          <button
+            className="admin-danger"
+            onClick={() => deleteReview(item.id)}
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+    ))}
+
+    {reviews.length === 0 && (
+      <p className="admin-muted">
+        No client reviews submitted yet.
+      </p>
+    )}
+  </div>
+)}
+        {reviews.length === 0 && (
               <p className="text-slate-400">No reviews submitted yet.</p>
             )}
           </div>
