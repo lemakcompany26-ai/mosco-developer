@@ -1,31 +1,20 @@
-
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type FormEvent,
-} from "react";
-
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase-browser";
 
-type Tab =
-  | "overview"
-  | "enquiries"
-  | "projects"
-  | "testimonials"
-  | "reviews";
+type Tab = "overview" | "enquiries" | "projects" | "testimonials" | "reviews";
 
 type Enquiry = {
   id: string;
-  full_name: string;
+  client_name: string;
   email: string;
   whatsapp: string | null;
-  project_type: string;
-  delivery_date: string;
+  project_title: string;
+  project_type: string | null;
+  project_description: string;
+  delivery_date: string | null;
   budget: string | null;
-  project_details: string;
   status: string;
   created_at: string;
 };
@@ -33,11 +22,14 @@ type Enquiry = {
 type Project = {
   id: string;
   title: string;
-  category: string;
-  description: string;
-  technologies: string[];
+  description: string | null;
+  category: string | null;
+  image_url: string | null;
+  project_url: string | null;
+  github_url: string | null;
   status: string;
-  live_url: string | null;
+  published: boolean;
+  created_at: string;
 };
 
 type Testimonial = {
@@ -45,8 +37,9 @@ type Testimonial = {
   client_name: string;
   location: string;
   video_url: string;
-  storage_path: string | null;
-  is_published: boolean;
+  thumbnail_url: string | null;
+  description: string | null;
+  published: boolean;
 };
 
 type Review = {
@@ -54,272 +47,190 @@ type Review = {
   client_name: string;
   location: string;
   rating: number;
-  is_published: boolean;
+  review_text: string | null;
+  approved: boolean;
   created_at: string;
 };
 
 const ADMIN_EMAIL = "developer.mosco.dev@gmail.com";
-const ADMIN_UID = "cbb8fb90-ba88-4f37-a187-b9cede07528b";
+const WHATSAPP_NUMBER = "2349030108446";
 
 export default function AdminPage() {
+  const [tab, setTab] = useState<Tab>("overview");
+  const [checking, setChecking] = useState(true);
   const [userEmail, setUserEmail] = useState("");
   const [adminId, setAdminId] = useState("");
-  const [checking, setChecking] = useState(true);
-  const [loading, setLoading] = useState(false);
 
-  const [tab, setTab] = useState<Tab>("overview");
+  const [email, setEmail] = useState(ADMIN_EMAIL);
+  const [sendingLink, setSendingLink] = useState(false);
+  const [linkSent, setLinkSent] = useState(false);
+
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [linkSent, setLinkSent] = useState(false);
 
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
 
-  const [email, setEmail] = useState(ADMIN_EMAIL);
-
-  const [projectForm, setProjectForm] = useState({
+  const [project, setProject] = useState({
     title: "",
     category: "",
     description: "",
-    technologies: "",
-    status: "In development",
-    live_url: "",
+    project_url: "",
+    github_url: "",
+    status: "in_progress",
   });
+
+  const [projectPhoto, setProjectPhoto] = useState<File | null>(null);
 
   const [clientName, setClientName] = useState("");
   const [clientLocation, setClientLocation] = useState("");
   const [videoFile, setVideoFile] = useState<File | null>(null);
 
-  // Load dashboard records.
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
+  const verifyAdmin = useCallback(async () => {
+    setChecking(true);
     setError("");
 
-    try {
-      const [e, p, t, r] = await Promise.all([
-        supabase
-          .from("project_enquiries")
-          .select("*")
-          .order("created_at", { ascending: false }),
+    const { data: sessionData, error: sessionError } =
+      await supabase.auth.getSession();
 
-        supabase
-          .from("portfolio_projects")
-          .select("*")
-          .order("created_at", { ascending: false }),
-
-        supabase
-          .from("video_testimonials")
-          .select("*")
-          .order("created_at", { ascending: false }),
-
-        supabase
-          .from("client_reviews")
-          .select("*")
-          .order("created_at", { ascending: false }),
-      ]);
-
-      const failed = [e, p, t, r].find((result) => result.error);
-
-      if (failed?.error) {
-        setError(`Dashboard data error: ${failed.error.message}`);
-        return;
-      }
-
-      setEnquiries(e.data || []);
-      setProjects(p.data || []);
-      setTestimonials(t.data || []);
-      setReviews(r.data || []);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load dashboard data."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Verify the signed-in account against the authorized admin table.
-  const verifyAdmin = useCallback(
-    async (userId: string, userEmailAddress: string) => {
-      setChecking(true);
-      setError("");
-
-      const normalizedEmail = userEmailAddress.trim().toLowerCase();
-
-      if (
-        userId !== ADMIN_UID ||
-        normalizedEmail !== ADMIN_EMAIL
-      ) {
-        await supabase.auth.signOut();
-        setAdminId("");
-        setUserEmail("");
-        setError("This email or account is not authorized.");
-        setChecking(false);
-        return;
-      }
-
-      const { data, error: adminError } = await supabase
-        .from("admin_users")
-        .select("user_id, email")
-        .eq("user_id", userId)
-        .eq("email", ADMIN_EMAIL)
-        .maybeSingle();
-
-      if (adminError) {
-        setAdminId("");
-        setUserEmail("");
-        setError(
-          `Administrator verification failed: ${adminError.message}`
-        );
-        setChecking(false);
-        return;
-      }
-
-      if (!data) {
-        await supabase.auth.signOut();
-        setAdminId("");
-        setUserEmail("");
-        setError(
-          "Your email is verified, but your account is not registered in admin_users."
-        );
-        setChecking(false);
-        return;
-      }
-
-      setAdminId(userId);
-      setUserEmail(normalizedEmail);
+    if (sessionError || !sessionData.session?.user) {
+      setAdminId("");
+      setUserEmail("");
       setChecking(false);
-
-      await loadDashboard();
-    },
-    [loadDashboard]
-  );
-
-  // Detect an existing session or a successful Magic Link return.
-  useEffect(() => {
-    let active = true;
-
-    async function checkExistingSession() {
-      try {
-        const { data, error: sessionError } =
-          await supabase.auth.getSession();
-
-        if (!active) return;
-
-        if (sessionError) {
-          setError(sessionError.message);
-          setChecking(false);
-          return;
-        }
-
-        if (data.session?.user) {
-          await verifyAdmin(
-            data.session.user.id,
-            data.session.user.email || ""
-          );
-        } else {
-          setChecking(false);
-        }
-      } catch {
-        if (active) {
-          setError("Unable to check your login session.");
-          setChecking(false);
-        }
-      }
-    }
-
-    void checkExistingSession();
-
-    const { data: listener } =
-      supabase.auth.onAuthStateChange((event, session) => {
-        if (!active) return;
-
-        if (
-          event === "SIGNED_IN" ||
-          event === "TOKEN_REFRESHED"
-        ) {
-          if (session?.user) {
-            // Run the database query outside the auth callback.
-            window.setTimeout(() => {
-              if (active) {
-                void verifyAdmin(
-                  session.user.id,
-                  session.user.email || ""
-                );
-              }
-            }, 0);
-          }
-        }
-
-        if (event === "SIGNED_OUT") {
-          setAdminId("");
-          setUserEmail("");
-          setChecking(false);
-        }
-      });
-
-    return () => {
-      active = false;
-      listener.subscription.unsubscribe();
-    };
-  }, [verifyAdmin]);
-
-  // Request a Supabase Magic Link.
-  async function login(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    setError("");
-    setNotice("");
-    setLinkSent(false);
-
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (normalizedEmail !== ADMIN_EMAIL) {
-      setError("Only the authorized administrator email can sign in.");
       return;
     }
 
-    setLoading(true);
+    const user = sessionData.session.user;
+    const normalizedEmail = user.email?.toLowerCase() || "";
 
-    try {
-      const { error: loginError } =
-        await supabase.auth.signInWithOtp({
-          email: normalizedEmail,
-          options: {
-            shouldCreateUser: false,
-            emailRedirectTo: `${window.location.origin}/admin`,
-          },
-        });
-
-      if (loginError) {
-        setError(loginError.message);
-      } else {
-        setLinkSent(true);
-        setNotice(
-          "Magic Link sent! Open your Gmail and click the secure sign-in link."
-        );
-      }
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to send your sign-in link."
-      );
-    } finally {
-      setLoading(false);
+    if (normalizedEmail !== ADMIN_EMAIL.toLowerCase()) {
+      await supabase.auth.signOut();
+      setError("This email is not authorized to access the admin dashboard.");
+      setAdminId("");
+      setUserEmail("");
+      setChecking(false);
+      return;
     }
+
+    const { data: adminRecord, error: adminError } = await supabase
+      .from("admin_users")
+      .select("user_id,email")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (adminError || !adminRecord) {
+      setError(
+        adminError?.message ||
+          "Your email is signed in, but its account is not registered as an administrator."
+      );
+      setAdminId("");
+      setUserEmail("");
+      setChecking(false);
+      return;
+    }
+
+    setAdminId(user.id);
+    setUserEmail(normalizedEmail);
+    setChecking(false);
+  }, []);
+
+  const loadDashboard = useCallback(async () => {
+    if (!adminId) return;
+
+    setLoading(true);
+    setError("");
+
+    const [e, p, t, r] = await Promise.all([
+      supabase
+        .from("project_enquiries")
+        .select("*")
+        .order("created_at", { ascending: false }),
+
+      supabase
+        .from("portfolio_projects")
+        .select("*")
+        .order("created_at", { ascending: false }),
+
+      supabase
+        .from("video_testimonials")
+        .select("*")
+        .order("created_at", { ascending: false }),
+
+      supabase
+        .from("client_reviews")
+        .select("*")
+        .order("created_at", { ascending: false }),
+    ]);
+
+    const failed = [e, p, t, r].find((result) => result.error);
+
+    if (failed?.error) {
+      setError(failed.error.message);
+    } else {
+      setEnquiries((e.data || []) as Enquiry[]);
+      setProjects((p.data || []) as Project[]);
+      setTestimonials((t.data || []) as Testimonial[]);
+      setReviews((r.data || []) as Review[]);
+    }
+
+    setLoading(false);
+  }, [adminId]);
+
+  useEffect(() => {
+    verifyAdmin();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      verifyAdmin();
+    });
+
+    return () => subscription.unsubscribe();
+  }, [verifyAdmin]);
+
+  useEffect(() => {
+    if (adminId) loadDashboard();
+  }, [adminId, loadDashboard]);
+
+  async function requestMagicLink(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+
+    if (email.trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+      setError("Only the authorized MOSCO Developer email can sign in.");
+      return;
+    }
+
+    setSendingLink(true);
+
+    const { error } = await supabase.auth.signInWithOtp({
+      email: ADMIN_EMAIL,
+      options: {
+        emailRedirectTo: `${window.location.origin}/admin`,
+        shouldCreateUser: false,
+      },
+    });
+
+    setSendingLink(false);
+
+    if (error) {
+      setError(error.message);
+      return;
+    }
+
+    setLinkSent(true);
+    setNotice("Secure sign-in link sent. Open the email and click the link on this device.");
   }
 
   async function logout() {
     await supabase.auth.signOut();
     setAdminId("");
     setUserEmail("");
-    setNotice("");
-    setError("You have signed out.");
+    setTab("overview");
   }
 
   async function updateEnquiry(id: string, status: string) {
@@ -333,53 +244,137 @@ export default function AdminPage() {
       return;
     }
 
-    setNotice("Project enquiry updated.");
+    setNotice("Project request status updated.");
     await loadDashboard();
+  }
+
+  function emailReply(item: Enquiry) {
+    const subject = encodeURIComponent(
+      `Re: ${item.project_title} — MOSCO Developer`
+    );
+
+    const body = encodeURIComponent(
+      `Hello ${item.client_name},\n\nThank you for submitting your project request to MOSCO Developer.\n\nI have reviewed your request and would like to discuss the next steps with you.\n\nRegards,\nMOSCO Developer`
+    );
+
+    window.location.href = `mailto:${item.email}?subject=${subject}&body=${body}`;
+  }
+
+  function whatsappReply(item: Enquiry) {
+    const clientNumber = (item.whatsapp || "").replace(/\D/g, "");
+
+    if (!clientNumber) {
+      setError("This client did not provide a WhatsApp number.");
+      return;
+    }
+
+    const message = encodeURIComponent(
+      `Hello ${item.client_name}, this is MOSCO Developer. I received your project request for "${item.project_title}". I would like to discuss the requirements and next steps with you.`
+    );
+
+    window.open(
+      `https://wa.me/${clientNumber}?text=${message}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
   }
 
   async function addProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setNotice("");
 
-    const { error } = await supabase
-      .from("portfolio_projects")
-      .insert({
-        title: projectForm.title.trim(),
-        category: projectForm.category.trim(),
-        description: projectForm.description.trim(),
-        technologies: projectForm.technologies
-          .split(",")
-          .map((item) => item.trim())
-          .filter(Boolean),
-        status: projectForm.status,
-        live_url: projectForm.live_url.trim() || null,
-      });
-
-    if (error) {
-      setError(error.message);
+    if (!projectPhoto) {
+      setError("Please choose a project photo.");
       return;
     }
 
-    setProjectForm({
+    if (!projectPhoto.type.startsWith("image/")) {
+      setError("Choose a valid image file.");
+      return;
+    }
+
+    if (projectPhoto.size > 5 * 1024 * 1024) {
+      setError("Project photos must be 5 MB or smaller.");
+      return;
+    }
+
+    setLoading(true);
+
+    const extension = projectPhoto.name.split(".").pop()?.toLowerCase() || "jpg";
+    const storagePath = `${adminId}/${Date.now()}.${extension}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from("client-photos")
+      .upload(storagePath, projectPhoto, {
+        contentType: projectPhoto.type,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      setLoading(false);
+      setError(`Photo upload failed: ${uploadError.message}`);
+      return;
+    }
+
+    const { data: photoData } = supabase.storage
+      .from("client-photos")
+      .getPublicUrl(storagePath);
+
+    const { error: insertError } = await supabase
+      .from("portfolio_projects")
+      .insert({
+        title: project.title.trim(),
+        category: project.category.trim() || null,
+        description: project.description.trim() || null,
+        image_url: photoData.publicUrl,
+        project_url: project.project_url.trim() || null,
+        github_url: project.github_url.trim() || null,
+        status: project.status,
+        published: false,
+      });
+
+    if (insertError) {
+      await supabase.storage.from("client-photos").remove([storagePath]);
+      setLoading(false);
+      setError(`Project could not be saved: ${insertError.message}`);
+      return;
+    }
+
+    setProject({
       title: "",
       category: "",
       description: "",
-      technologies: "",
-      status: "In development",
-      live_url: "",
+      project_url: "",
+      github_url: "",
+      status: "in_progress",
     });
-
-    setNotice("Portfolio project added.");
+    setProjectPhoto(null);
+    setNotice("Project and photo uploaded. Publish it when ready.");
+    setLoading(false);
     await loadDashboard();
   }
 
-  async function deleteProject(id: string) {
-    if (!window.confirm("Delete this portfolio project?")) return;
+  async function toggleProject(item: Project) {
+    const { error } = await supabase
+      .from("portfolio_projects")
+      .update({ published: !item.published })
+      .eq("id", item.id);
+
+    if (error) setError(error.message);
+    else {
+      setNotice(item.published ? "Project hidden." : "Project published.");
+      await loadDashboard();
+    }
+  }
+
+  async function deleteProject(item: Project) {
+    if (!window.confirm(`Delete "${item.title}"?`)) return;
 
     const { error } = await supabase
       .from("portfolio_projects")
       .delete()
-      .eq("id", id);
+      .eq("id", item.id);
 
     if (error) {
       setError(error.message);
@@ -390,102 +385,83 @@ export default function AdminPage() {
     await loadDashboard();
   }
 
-  async function uploadTestimonial(
-    event: FormEvent<HTMLFormElement>
-  ) {
+  async function uploadTestimonial(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setNotice("");
 
     if (!videoFile) {
-      setError("Choose a video first.");
+      setError("Choose a video file.");
       return;
     }
 
     if (!videoFile.type.startsWith("video/")) {
-      setError("Please choose a video file.");
+      setError("Choose a valid video file.");
       return;
     }
 
-    if (videoFile.size > 50 * 1024 * 1024) {
-      setError("The video must be 50 MB or smaller.");
+    if (videoFile.size > 100 * 1024 * 1024) {
+      setError("The video must be 100 MB or smaller.");
       return;
     }
 
     setLoading(true);
 
-    const safeName = videoFile.name.replace(
-      /[^a-zA-Z0-9.-]/g,
-      "-"
-    );
+    const extension = videoFile.name.split(".").pop()?.toLowerCase() || "mp4";
+    const storagePath = `${adminId}/${Date.now()}.${extension}`;
 
-    const storagePath =
-      `${adminId}/${Date.now()}-${safeName}`;
+    const { error: uploadError } = await supabase.storage
+      .from("client-testimonials")
+      .upload(storagePath, videoFile, {
+        contentType: videoFile.type,
+        upsert: false,
+      });
 
-    try {
-      const { error: uploadError } = await supabase.storage
-        .from("client-testimonials")
-        .upload(storagePath, videoFile, {
-          contentType: videoFile.type,
-          upsert: false,
-        });
-
-      if (uploadError) {
-        setError(uploadError.message);
-        return;
-      }
-
-      const { data: publicData } = supabase.storage
-        .from("client-testimonials")
-        .getPublicUrl(storagePath);
-
-      const { error: insertError } = await supabase
-        .from("video_testimonials")
-        .insert({
-          client_name: clientName.trim(),
-          location: clientLocation.trim(),
-          video_url: publicData.publicUrl,
-          storage_path: storagePath,
-          is_published: true,
-        });
-
-      if (insertError) {
-        await supabase.storage
-          .from("client-testimonials")
-          .remove([storagePath]);
-
-        setError(insertError.message);
-        return;
-      }
-
-      setClientName("");
-      setClientLocation("");
-      setVideoFile(null);
-
-      setNotice("Video testimonial uploaded and published.");
-      await loadDashboard();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Video upload failed."
-      );
-    } finally {
+    if (uploadError) {
       setLoading(false);
+      setError(uploadError.message);
+      return;
     }
+
+    const { data: publicData } = supabase.storage
+      .from("client-testimonials")
+      .getPublicUrl(storagePath);
+
+    const { error: insertError } = await supabase
+      .from("video_testimonials")
+      .insert({
+        client_name: clientName.trim(),
+        location: clientLocation.trim(),
+        video_url: publicData.publicUrl,
+        published: false,
+      });
+
+    if (insertError) {
+      await supabase.storage
+        .from("client-testimonials")
+        .remove([storagePath]);
+
+      setLoading(false);
+      setError(insertError.message);
+      return;
+    }
+
+    setClientName("");
+    setClientLocation("");
+    setVideoFile(null);
+    setNotice("Video uploaded. Publish it when ready.");
+    setLoading(false);
+    await loadDashboard();
   }
 
   async function toggleTestimonial(item: Testimonial) {
     const { error } = await supabase
       .from("video_testimonials")
-      .update({ is_published: !item.is_published })
+      .update({ published: !item.published })
       .eq("id", item.id);
 
-    if (error) {
-      setError(error.message);
-    } else {
-      await loadDashboard();
-    }
+    if (error) setError(error.message);
+    else await loadDashboard();
   }
 
   async function deleteTestimonial(item: Testimonial) {
@@ -501,18 +477,6 @@ export default function AdminPage() {
       return;
     }
 
-    if (item.storage_path) {
-      const { error: storageError } = await supabase.storage
-        .from("client-testimonials")
-        .remove([item.storage_path]);
-
-      if (storageError) {
-        setError(
-          `Record deleted, but video storage cleanup failed: ${storageError.message}`
-        );
-      }
-    }
-
     setNotice("Testimonial deleted.");
     await loadDashboard();
   }
@@ -520,14 +484,11 @@ export default function AdminPage() {
   async function toggleReview(item: Review) {
     const { error } = await supabase
       .from("client_reviews")
-      .update({ is_published: !item.is_published })
+      .update({ approved: !item.approved })
       .eq("id", item.id);
 
-    if (error) {
-      setError(error.message);
-    } else {
-      await loadDashboard();
-    }
+    if (error) setError(error.message);
+    else await loadDashboard();
   }
 
   async function deleteReview(id: string) {
@@ -538,91 +499,83 @@ export default function AdminPage() {
       .delete()
       .eq("id", id);
 
-    if (error) {
-      setError(error.message);
-      return;
-    }
-
-    setNotice("Review deleted.");
-    await loadDashboard();
+    if (error) setError(error.message);
+    else await loadDashboard();
   }
 
-  // Loading screen.
+  const panel =
+    "rounded-2xl border border-white/10 bg-[#101e31] p-5 md:p-7";
+  const field =
+    "w-full rounded-xl border border-white/10 bg-[#07111f] px-4 py-3 text-white outline-none focus:border-blue-500";
+  const primary =
+    "rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-500 disabled:opacity-50";
+  const secondary =
+    "rounded-xl border border-white/15 px-4 py-2 text-sm text-slate-200 hover:border-blue-400";
+  const danger =
+    "rounded-xl border border-red-500/30 px-4 py-2 text-sm text-red-300 hover:bg-red-500/10";
+
   if (checking) {
     return (
-      <div className="admin-loading">
+      <main className="grid min-h-[70vh] place-items-center bg-[#07111f] px-6 text-slate-300">
         Checking administrator access...
-      </div>
+      </main>
     );
   }
 
-  // Magic Link login screen.
   if (!adminId) {
     return (
-      <main className="admin-login-page">
-        <form className="admin-login-card" onSubmit={login}>
-          <div className="admin-logo">M</div>
+      <main className="grid min-h-screen place-items-center bg-[#07111f] px-5 py-12 text-white">
+        <form
+          onSubmit={requestMagicLink}
+          className="w-full max-w-lg rounded-3xl border border-white/10 bg-[#101e31] p-7 md:p-10"
+        >
+          <div className="mb-6 grid h-14 w-14 place-items-center rounded-2xl bg-blue-600 text-3xl font-bold">
+            M
+          </div>
 
-          <p className="admin-kicker">MOSCO DEVELOPER</p>
-
-          <h1>Admin Dashboard</h1>
-
-          <p className="admin-muted">
-            Secure administrator access. Request a Magic Link
-            to sign in through your email.
+          <p className="font-mono text-xs tracking-[.25em] text-blue-400">
+            MOSCO DEVELOPER / SECURE ACCESS
           </p>
 
-          <label>Email address</label>
+          <h1 className="mt-3 text-3xl font-bold">Admin Dashboard</h1>
+
+          <p className="mt-3 leading-7 text-slate-400">
+            Request a secure sign-in link. Open the email link to access
+            your administrator workspace.
+          </p>
+
+          <label className="mb-2 mt-7 block text-sm text-slate-300">
+            Administrator email
+          </label>
 
           <input
             type="email"
+            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Admin email"
-            autoComplete="email"
-            required
+            className={field}
           />
 
           <button
-            className="admin-primary"
-            disabled={loading || linkSent}
+            disabled={sendingLink}
+            className={`${primary} mt-5 w-full`}
           >
-            {loading
-              ? "Sending secure link..."
-              : linkSent
-                ? "Link sent ✓"
-                : "Send Magic Link →"}
+            {sendingLink ? "Sending secure link..." : "Email me a sign-in link →"}
           </button>
 
-          {error && (
-            <p className="admin-error">{error}</p>
-          )}
-
           {linkSent && (
-            <div className="admin-muted">
-              <p>{notice}</p>
-              <p>
-                Check your inbox and spam folder. The link
-                expires after the configured Supabase expiry.
-              </p>
-              <button
-                type="button"
-                className="admin-refresh"
-                onClick={() => {
-                  setLinkSent(false);
-                  setNotice("");
-                }}
-              >
-                Request another link
-              </button>
-            </div>
+            <p className="mt-4 rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-300">
+              Sign-in link sent. Check your inbox and spam folder.
+            </p>
           )}
 
-          {!linkSent && notice && (
-            <p className="admin-muted">{notice}</p>
+          {error && (
+            <p className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+              {error}
+            </p>
           )}
 
-          <a href="/" className="admin-back">
+          <a href="/" className="mt-7 block text-sm text-blue-300">
             ← Back to website
           </a>
         </form>
@@ -630,66 +583,60 @@ export default function AdminPage() {
     );
   }
 
-  // Authorized administrator dashboard.
   return (
-    <main className="admin-shell">
-      <aside className="admin-sidebar">
-        <a href="/" className="admin-brand">
-          <span className="admin-logo">M</span>
-          <span>
-            MOSCO<span className="blue">DEV.</span>
+    <main className="min-h-screen bg-[#07111f] text-white md:flex">
+      <aside className="w-full border-b border-white/10 bg-[#0b192a] p-5 md:min-h-screen md:w-72 md:border-b-0 md:border-r">
+        <a href="/" className="flex items-center gap-3 text-xl font-bold">
+          <span className="grid h-12 w-12 place-items-center rounded-xl bg-blue-600 text-2xl">
+            M
           </span>
+          <span>MOSCO<span className="text-blue-400">DEV.</span></span>
         </a>
 
-        <p className="admin-menu-label">WORKSPACE</p>
+        <p className="mb-4 mt-8 font-mono text-xs tracking-[.25em] text-slate-500">
+          WORKSPACE
+        </p>
 
-        {(
-          [
-            ["overview", "◫", "Overview"],
-            ["enquiries", "▤", "Project enquiries"],
-            ["projects", "▦", "Portfolio projects"],
-            ["testimonials", "▷", "Video testimonials"],
-            ["reviews", "★", "Client reviews"],
-          ] as [Tab, string, string][]
-        ).map(([key, icon, label]) => (
-          <button
-            key={key}
-            className={`admin-nav-item ${
-              tab === key ? "active" : ""
-            }`}
-            onClick={() => setTab(key)}
-          >
-            <span>{icon}</span>
-            {label}
+        <nav className="grid grid-cols-2 gap-2 md:grid-cols-1">
+          {([
+            ["overview", "Overview"],
+            ["enquiries", "Project enquiries"],
+            ["projects", "Portfolio projects"],
+            ["testimonials", "Video testimonials"],
+            ["reviews", "Client reviews"],
+          ] as [Tab, string][]).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={`rounded-xl px-4 py-3 text-left text-sm ${
+                tab === key
+                  ? "bg-blue-600 text-white"
+                  : "text-slate-300 hover:bg-white/5"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="mt-7 border-t border-white/10 pt-5 md:mt-12">
+          <p className="break-all text-xs text-slate-400">{userEmail}</p>
+          <button onClick={logout} className={`${danger} mt-4 w-full`}>
+            Sign out
           </button>
-        ))}
-
-        <div className="admin-sidebar-bottom">
-          <span className="admin-user-email">
-            {userEmail}
-          </span>
-
-          <button
-            className="admin-logout"
-            onClick={logout}
-          >
-            Sign out ↗
-          </button>
-
-          <a href="/" className="admin-back">
+          <a href="/" className="mt-5 block text-sm text-blue-300">
             View website ↗
           </a>
         </div>
       </aside>
 
-      <section className="admin-main">
-        <header className="admin-topbar">
+      <section className="min-w-0 flex-1 p-5 md:p-10">
+        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="admin-kicker">
+            <p className="font-mono text-xs tracking-[.25em] text-blue-400">
               MOSCO DEVELOPER / CONTROL CENTER
             </p>
-
-            <h1>
+            <h1 className="mt-2 text-3xl font-bold md:text-4xl">
               {tab === "overview" && "Dashboard overview"}
               {tab === "enquiries" && "Project enquiries"}
               {tab === "projects" && "Portfolio manager"}
@@ -698,129 +645,87 @@ export default function AdminPage() {
             </h1>
           </div>
 
-          <button
-            className="admin-refresh"
-            onClick={loadDashboard}
-          >
+          <button onClick={loadDashboard} className={secondary}>
             ↻ Refresh
           </button>
         </header>
 
         {error && (
-          <div className="admin-alert error">
+          <div className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
             {error}
           </div>
         )}
 
         {notice && (
-          <div className="admin-alert success">
+          <div className="mb-5 rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-300">
             {notice}
           </div>
         )}
 
-        {loading && (
-          <p className="admin-muted">Loading...</p>
-        )}
+        {loading && <p className="mb-5 text-sm text-slate-400">Loading...</p>}
 
         {tab === "overview" && (
           <>
-            <div className="admin-stat-grid">
-              <div className="admin-stat">
-                <span>Total enquiries</span>
-                <strong>{enquiries.length}</strong>
-                <small>Project requests received</small>
-              </div>
-
-              <div className="admin-stat">
-                <span>New enquiries</span>
-                <strong>
-                  {enquiries.filter(
-                    (x) => x.status === "new"
-                  ).length}
-                </strong>
-                <small>Awaiting your review</small>
-              </div>
-
-              <div className="admin-stat">
-                <span>Portfolio projects</span>
-                <strong>{projects.length}</strong>
-                <small>Projects in your portfolio</small>
-              </div>
-
-              <div className="admin-stat">
-                <span>Video testimonials</span>
-                <strong>{testimonials.length}</strong>
-                <small>Client stories uploaded</small>
-              </div>
-
-              <div className="admin-stat">
-                <span>Client reviews</span>
-                <strong>{reviews.length}</strong>
-                <small>Ratings submitted</small>
-              </div>
-            </div>
-
-            <div className="admin-panel">
-              <h2>Latest project requests</h2>
-
-              {enquiries.slice(0, 5).map((item) => (
-                <div
-                  className="admin-list-row"
-                  key={item.id}
-                >
-                  <div>
-                    <strong>{item.full_name}</strong>
-                    <p>
-                      {item.project_type} · {item.email}
-                    </p>
-                  </div>
-
-                  <span
-                    className={`status-pill ${item.status}`}
-                  >
-                    {item.status}
-                  </span>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                ["Project requests", enquiries.length],
+                ["New requests", enquiries.filter((x) => x.status === "pending" || x.status === "new").length],
+                ["Portfolio projects", projects.length],
+                ["Video testimonials", testimonials.length],
+              ].map(([label, value]) => (
+                <div className={panel} key={label}>
+                  <p className="text-sm text-slate-400">{label}</p>
+                  <p className="mt-3 text-4xl font-bold">{value}</p>
                 </div>
               ))}
+            </div>
 
+            <div className={`${panel} mt-6`}>
+              <h2 className="text-xl font-bold">Latest project requests</h2>
+              {enquiries.slice(0, 5).map((item) => (
+                <div
+                  key={item.id}
+                  className="flex flex-wrap justify-between gap-3 border-b border-white/10 py-4 last:border-0"
+                >
+                  <div>
+                    <p className="font-semibold">{item.client_name}</p>
+                    <p className="text-sm text-slate-400">
+                      {item.project_title} · {item.email}
+                    </p>
+                  </div>
+                  <span className="text-sm text-blue-300">{item.status}</span>
+                </div>
+              ))}
               {enquiries.length === 0 && (
-                <p className="admin-muted">
-                  No project requests received yet.
-                </p>
+                <p className="mt-4 text-slate-400">No requests received yet.</p>
               )}
             </div>
           </>
         )}
 
         {tab === "enquiries" && (
-          <div className="admin-panel">
-            <h2>All project requests</h2>
+          <div className={panel}>
+            <h2 className="mb-5 text-xl font-bold">Client project requests</h2>
 
             {enquiries.map((item) => (
               <article
-                className="admin-record"
                 key={item.id}
+                className="mb-5 rounded-xl border border-white/10 bg-[#07111f] p-5 last:mb-0"
               >
-                <div className="admin-record-heading">
+                <div className="flex flex-wrap justify-between gap-4">
                   <div>
-                    <h3>{item.full_name}</h3>
-                    <span>
-                      {item.email} ·{" "}
-                      {item.whatsapp ||
-                        "No WhatsApp provided"}
-                    </span>
+                    <h3 className="text-lg font-bold">{item.project_title}</h3>
+                    <p className="mt-1 text-sm text-slate-400">
+                      {item.client_name} · {item.email}
+                    </p>
                   </div>
 
                   <select
                     value={item.status}
-                    onChange={(e) =>
-                      updateEnquiry(
-                        item.id,
-                        e.target.value
-                      )
-                    }
+                    onChange={(e) => updateEnquiry(item.id, e.target.value)}
+                    className={field + " w-auto"}
                   >
-                    <option value="new">New</option>
+                    <option value="pending">Pending</option>
                     <option value="reviewing">Reviewing</option>
                     <option value="accepted">Accepted</option>
                     <option value="completed">Completed</option>
@@ -828,265 +733,160 @@ export default function AdminPage() {
                   </select>
                 </div>
 
-                <div className="admin-detail-grid">
-                  <p>
-                    <b>Project:</b> {item.project_type}
-                  </p>
-                  <p>
-                    <b>Delivery:</b> {item.delivery_date}
-                  </p>
-                  <p>
-                    <b>Budget:</b>{" "}
-                    {item.budget || "Not specified"}
-                  </p>
-                  <p>
-                    <b>Received:</b>{" "}
-                    {new Date(
-                      item.created_at
-                    ).toLocaleString()}
+                <div className="mt-4 grid gap-3 text-sm text-slate-300 sm:grid-cols-2">
+                  <p>Category: {item.project_type || "Not specified"}</p>
+                  <p>WhatsApp: {item.whatsapp || "Not provided"}</p>
+                  <p>Delivery: {item.delivery_date || "Not specified"}</p>
+                  <p>Budget: {item.budget || "Not specified"}</p>
+                  <p className="sm:col-span-2">
+                    Received: {new Date(item.created_at).toLocaleString()}
                   </p>
                 </div>
 
-                <p className="admin-description">
-                  {item.project_details}
-                </p>
+                <div className="mt-4 rounded-xl bg-[#101e31] p-4">
+                  <p className="mb-2 text-xs uppercase tracking-wider text-slate-500">
+                    Project explanation
+                  </p>
+                  <p className="whitespace-pre-wrap leading-7 text-slate-200">
+                    {item.project_description}
+                  </p>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <button onClick={() => emailReply(item)} className={primary}>
+                    Reply by email ↗
+                  </button>
+                  <button onClick={() => whatsappReply(item)} className={secondary}>
+                    Reply on WhatsApp ↗
+                  </button>
+                </div>
               </article>
             ))}
 
             {enquiries.length === 0 && (
-              <p className="admin-muted">
-                No enquiries yet.
-              </p>
+              <p className="text-slate-400">No project enquiries yet.</p>
             )}
           </div>
         )}
 
         {tab === "projects" && (
           <>
-            <form
-              className="admin-panel admin-form"
-              onSubmit={addProject}
-            >
-              <h2>Add a portfolio project</h2>
+            <form onSubmit={addProject} className={`${panel} mb-6 space-y-4`}>
+              <h2 className="text-xl font-bold">Add a portfolio project</h2>
 
-              <div className="admin-form-grid">
-                <input
-                  placeholder="Project name"
-                  value={projectForm.title}
-                  onChange={(e) =>
-                    setProjectForm({
-                      ...projectForm,
-                      title: e.target.value,
-                    })
-                  }
-                  required
-                />
-
-                <input
-                  placeholder="Category"
-                  value={projectForm.category}
-                  onChange={(e) =>
-                    setProjectForm({
-                      ...projectForm,
-                      category: e.target.value,
-                    })
-                  }
-                  required
-                />
-
-                <input
-                  placeholder="Technologies, separated by commas"
-                  value={projectForm.technologies}
-                  onChange={(e) =>
-                    setProjectForm({
-                      ...projectForm,
-                      technologies: e.target.value,
-                    })
-                  }
-                />
-
-                <select
-                  value={projectForm.status}
-                  onChange={(e) =>
-                    setProjectForm({
-                      ...projectForm,
-                      status: e.target.value,
-                    })
-                  }
-                >
-                  <option>In development</option>
-                  <option>Completed</option>
-                  <option>Project kickoff</option>
-                  <option>Live</option>
-                </select>
-
-                <input
-                  placeholder="Live project URL (optional)"
-                  type="url"
-                  value={projectForm.live_url}
-                  onChange={(e) =>
-                    setProjectForm({
-                      ...projectForm,
-                      live_url: e.target.value,
-                    })
-                  }
-                />
-              </div>
-
-              <textarea
-                placeholder="Describe the project..."
-                value={projectForm.description}
-                onChange={(e) =>
-                  setProjectForm({
-                    ...projectForm,
-                    description: e.target.value,
-                  })
-                }
+              <input
                 required
+                maxLength={150}
+                placeholder="Project title"
+                value={project.title}
+                onChange={(e) => setProject({ ...project, title: e.target.value })}
+                className={field}
               />
 
-              <button className="admin-primary">
-                Save project
-              </button>
-            </form>
+              <input
+                placeholder="Category"
+                value={project.category}
+                onChange={(e) => setProject({ ...project, category: e.target.value })}
+                className={field}
+              />
 
-            <div className="admin-panel">
-              <h2>Saved portfolio projects</h2>
+              <textarea
+                rows={4}
+                placeholder="Project description"
+                value={project.description}
+                onChange={(e) => setProject({ ...project, description: e.target.value })}
+                className={field}
+              />
 
-              {projects.map((project) => (
-                <div
-                  className="admin-list-row"
-                  key={project.id}
-                >
-                  <div>
-                    <strong>{project.title}</strong>
-                    <p>
-                      {project.category} · {project.status}
-                    </p>
-                  </div>
+              <input
+                type="url"
+                placeholder="Live project URL (optional)"
+                value={project.project_url}
+                onChange={(e) => setProject({ ...project, project_url: e.target.value })}
+                className={field}
+              />
 
-                  <button
-                    className="admin-danger"
-                    onClick={() =>
-                      deleteProject(project.id)
-                    }
-                  >
-                    Delete
-                  </button>
-                </div>
-              ))}
+              <input
+                type="url"
+                placeholder="GitHub repository URL (optional)"
+                value={project.github_url}
+                onChange={(e) => setProject({ ...project, github_url: e.target.value })}
+                className={field}
+              />
 
-              {projects.length === 0 && (
-                <p className="admin-muted">
-                  No projects added yet.
-                </p>
-              )}
-            </div>
-          </>
-        )}
+              <select
+                value={project.status}
+                onChange={(e) => setProject({ ...project, status: e.target.value })}
+                className={field}
+              >
+                <option value="in_progress">In development</option>
+                <option value="completed">Completed</option>
+                <option value="live">Live</option>
+                <option value="project_kickoff">Project kickoff</option>
+              </select>
 
-        {tab === "testimonials" && (
-          <>
-            <form
-              className="admin-panel admin-form"
-              onSubmit={uploadTestimonial}
-            >
-              <h2>Upload a client video</h2>
-
-              <p className="admin-muted">
-                Upload genuine client testimonials.
-                Add the client's name and location.
-              </p>
-
-              <div className="admin-form-grid">
-                <input
-                  placeholder="Client name"
-                  value={clientName}
-                  onChange={(e) =>
-                    setClientName(e.target.value)
-                  }
-                  required
-                />
-
-                <input
-                  placeholder="Client location"
-                  value={clientLocation}
-                  onChange={(e) =>
-                    setClientLocation(e.target.value)
-                  }
-                  required
-                />
-              </div>
-
-              <label className="admin-file-label">
-                Select video (MP4, WebM or MOV · maximum 50 MB)
-
+              <div>
+                <label className="mb-2 block text-sm text-slate-300">
+                  Project cover photo (maximum 5 MB)
+                </label>
                 <input
                   type="file"
-                  accept="video/mp4,video/webm,video/quicktime"
-                  onChange={(e) =>
-                    setVideoFile(
-                      e.target.files?.[0] || null
-                    )
-                  }
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => setProjectPhoto(e.target.files?.[0] || null)}
+                  className="block w-full text-sm text-slate-300 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-600 file:px-4 file:py-3 file:font-semibold file:text-white"
                   required
                 />
-              </label>
+                {projectPhoto && (
+                  <p className="mt-2 text-xs text-slate-400">
+                    Selected: {projectPhoto.name}
+                  </p>
+                )}
+              </div>
 
-              <button
-                className="admin-primary"
-                disabled={loading}
-              >
-                {loading
-                  ? "Uploading video..."
-                  : "Upload and publish video"}
+              <button disabled={loading} className={primary}>
+                {loading ? "Uploading project..." : "Upload project and photo"}
               </button>
+
+              <p className="text-xs leading-5 text-slate-500">
+                New projects are saved as unpublished. Publish them below when
+                you are ready for visitors to see them.
+              </p>
             </form>
 
-            <div className="admin-panel">
-              <h2>Published and saved testimonials</h2>
+            <div className={panel}>
+              <h2 className="mb-5 text-xl font-bold">Saved projects</h2>
 
-              {testimonials.map((item) => (
+              {projects.map((item) => (
                 <div
-                  className="admin-testimonial"
                   key={item.id}
+                  className="mb-5 flex flex-col gap-4 border-b border-white/10 pb-5 last:mb-0 last:border-0 last:pb-0 sm:flex-row"
                 >
-                  <video
-                    src={item.video_url}
-                    controls
-                    preload="metadata"
-                  />
+                  {item.image_url && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={item.image_url}
+                      alt={item.title}
+                      className="h-32 w-full rounded-xl object-cover sm:w-44"
+                    />
+                  )}
 
-                  <div className="admin-list-row">
-                    <div>
-                      <strong>{item.client_name}</strong>
-                      <p>{item.location}</p>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-bold">{item.title}</h3>
+                    <p className="mt-1 text-sm text-slate-400">
+                      {item.category || "Uncategorized"} · {item.status}
+                    </p>
+                    <p className="mt-2 text-sm text-slate-300">
+                      {item.description}
+                    </p>
+                    <p className="mt-2 text-xs text-blue-300">
+                      {item.published ? "Published on website" : "Hidden from website"}
+                    </p>
 
-                      <span className="status-pill">
-                        {item.is_published
-                          ? "Published"
-                          : "Hidden"}
-                      </span>
-                    </div>
-
-                    <div className="admin-actions">
-                      <button
-                        className="admin-refresh"
-                        onClick={() =>
-                          toggleTestimonial(item)
-                        }
-                      >
-                        {item.is_published
-                          ? "Hide"
-                          : "Publish"}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button onClick={() => toggleProject(item)} className={secondary}>
+                        {item.published ? "Hide project" : "Publish project"}
                       </button>
-
-                      <button
-                        className="admin-danger"
-                        onClick={() =>
-                          deleteTestimonial(item)
-                        }
-                      >
+                      <button onClick={() => deleteProject(item)} className={danger}>
                         Delete
                       </button>
                     </div>
@@ -1094,60 +894,102 @@ export default function AdminPage() {
                 </div>
               ))}
 
+              {projects.length === 0 && (
+                <p className="text-slate-400">No portfolio projects added yet.</p>
+              )}
+            </div>
+          </>
+        )}
+
+        {tab === "testimonials" && (
+          <>
+            <form onSubmit={uploadTestimonial} className={`${panel} mb-6 space-y-4`}>
+              <h2 className="text-xl font-bold">Upload client video testimonial</h2>
+
+              <input
+                required
+                placeholder="Client name"
+                value={clientName}
+                onChange={(e) => setClientName(e.target.value)}
+                className={field}
+              />
+
+              <input
+                required
+                placeholder="Client location"
+                value={clientLocation}
+                onChange={(e) => setClientLocation(e.target.value)}
+                className={field}
+              />
+
+              <input
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime"
+                required
+                onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
+                className="block w-full text-sm text-slate-300"
+              />
+
+              <button disabled={loading} className={primary}>
+                {loading ? "Uploading video..." : "Upload video"}
+              </button>
+            </form>
+
+            <div className={panel}>
+              <h2 className="mb-5 text-xl font-bold">Saved testimonials</h2>
+
+              {testimonials.map((item) => (
+                <div key={item.id} className="mb-6 border-b border-white/10 pb-6">
+                  <video
+                    src={item.video_url}
+                    controls
+                    preload="metadata"
+                    className="mb-3 max-h-72 w-full rounded-xl bg-black"
+                  />
+                  <p className="font-semibold">{item.client_name}</p>
+                  <p className="text-sm text-slate-400">{item.location}</p>
+                  <p className="mt-1 text-xs text-blue-300">
+                    {item.published ? "Published" : "Hidden"}
+                  </p>
+                  <div className="mt-3 flex gap-2">
+                    <button onClick={() => toggleTestimonial(item)} className={secondary}>
+                      {item.published ? "Hide" : "Publish"}
+                    </button>
+                    <button onClick={() => deleteTestimonial(item)} className={danger}>
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+
               {testimonials.length === 0 && (
-                <p className="admin-muted">
-                  No video testimonials uploaded yet.
-                </p>
+                <p className="text-slate-400">No testimonials uploaded yet.</p>
               )}
             </div>
           </>
         )}
 
         {tab === "reviews" && (
-          <div className="admin-panel">
-            <h2>Moderate client reviews</h2>
+          <div className={panel}>
+            <h2 className="mb-5 text-xl font-bold">Client reviews</h2>
 
             {reviews.map((item) => (
-              <div
-                className="admin-list-row"
-                key={item.id}
-              >
-                <div>
-                  <strong>{item.client_name}</strong>
-                  <p>{item.location}</p>
-
-                  <span className="review-rating">
-                    {"★".repeat(item.rating)}
-                    {"☆".repeat(
-                      Math.max(0, 5 - item.rating)
-                    )}
-                  </span>
-
-                  <p>
-                    {item.is_published
-                      ? "Published"
-                      : "Awaiting approval"}
-                  </p>
-                </div>
-
-                <div className="admin-actions">
-                  <button
-                    className="admin-refresh"
-                    onClick={() =>
-                      toggleReview(item)
-                    }
-                  >
-                    {item.is_published
-                      ? "Hide"
-                      : "Approve"}
+              <div key={item.id} className="mb-5 border-b border-white/10 pb-5">
+                <p className="font-semibold">{item.client_name}</p>
+                <p className="text-sm text-slate-400">{item.location}</p>
+                <p className="my-2 text-yellow-400">
+                  {"★".repeat(item.rating)}
+                  {"☆".repeat(5 - item.rating)}
+                </p>
+                <p className="text-sm text-slate-300">{item.review_text}</p>
+                <p className="mt-2 text-xs text-slate-500">
+                  {item.approved ? "Approved" : "Awaiting approval"}
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <button onClick={() => toggleReview(item)} className={secondary}>
+                    {item.approved ? "Hide review" : "Approve review"}
                   </button>
-
-                  <button
-                    className="admin-danger"
-                    onClick={() =>
-                      deleteReview(item.id)
-                    }
-                  >
+                  <button onClick={() => deleteReview(item.id)} className={danger}>
                     Delete
                   </button>
                 </div>
@@ -1155,13 +997,11 @@ export default function AdminPage() {
             ))}
 
             {reviews.length === 0 && (
-              <p className="admin-muted">
-                No client reviews submitted yet.
-              </p>
+              <p className="text-slate-400">No reviews submitted yet.</p>
             )}
           </div>
         )}
       </section>
     </main>
   );
-}
+  }
