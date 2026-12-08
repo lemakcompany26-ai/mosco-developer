@@ -1023,7 +1023,6 @@ export default function AdminPage() {
           >
             Delete
           </button>
-        </div>
       </div>
     ))}
 
