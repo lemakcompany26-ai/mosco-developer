@@ -102,68 +102,43 @@ export default function AdminPage() {
     setLoading(false);
   }, []);
 
-  const verifyAdmin = useCallback(async (userId: string, userEmailAddress: string) => {
-    const { data, error: adminError } = await supabase
-      .from("admin_users")
-      .select("user_id")
-      .eq("user_id", userId)
-      .maybeSingle();
+const verifyAdmin = useCallback(async (
+  userId: string,
+  userEmailAddress: string
+) => {
+  setChecking(true);
+  setError("");
 
-    if (adminError || !data) {
-      await supabase.auth.signOut();
-      setAdminId("");
-      setUserEmail("");
-      setError("This account is not authorized to access the admin dashboard.");
-      setChecking(false);
-      return;
-    }
+  const { data, error: adminError } = await supabase
+    .from("admin_users")
+    .select("user_id, email")
+    .eq("user_id", userId)
+    .maybeSingle();
 
-    setAdminId(userId);
-    setUserEmail(userEmailAddress);
-    setChecking(false);
-    await loadDashboard();
-  }, [loadDashboard]);
-
-  useEffect(() => {
-    let active = true;
-
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-
-      if (data.session?.user) {
-        void verifyAdmin(
-          data.session.user.id,
-          data.session.user.email || ""
-        );
-      } else {
-        setChecking(false);
-      }
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        if (!active) return;
-
-        if (session?.user) {
-          void verifyAdmin(
-            session.user.id,
-            session.user.email || ""
-          );
-        } else {
-          setAdminId("");
-          setUserEmail("");
-          setChecking(false);
-        }
-      }
+  if (adminError) {
+    console.error("Admin authorization query failed:", adminError);
+    setError(
+      `Admin verification failed: ${adminError.message} (${adminError.code || "unknown"})`
     );
+    setChecking(false);
+    return;
+  }
 
-    return () => {
-      active = false;
-      listener.subscription.unsubscribe();
-    };
-  }, [verifyAdmin]);
+  if (!data) {
+    console.error("No admin record found for:", userId);
+    setError("No administrator record found for this account.");
+    setChecking(false);
+    return;
+  }
 
-  async function login(event: FormEvent<HTMLFormElement>) {
+  setAdminId(userId);
+  setUserEmail(userEmailAddress);
+  setChecking(false);
+
+  await loadDashboard();
+}, [loadDashboard]);
+
+  async function login login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setLoading(true);
