@@ -1,9 +1,16 @@
+
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { supabase } from "../../lib/supabase-browser";
 
-type Tab = "overview" | "enquiries" | "projects" | "testimonials" | "reviews";
+type Tab =
+  | "overview"
+  | "enquiries"
+  | "projects"
+  | "testimonials"
+  | "reviews";
 
 type Enquiry = {
   id: string;
@@ -53,7 +60,6 @@ type Review = {
 };
 
 const ADMIN_EMAIL = "developer.mosco.dev@gmail.com";
-const WHATSAPP_NUMBER = "2349030108446";
 
 export default function AdminPage() {
   const [tab, setTab] = useState<Tab>("overview");
@@ -93,38 +99,24 @@ export default function AdminPage() {
     setChecking(true);
     setError("");
 
-    const { data: sessionData, error: sessionError } =
-      await supabase.auth.getSession();
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
 
-    if (sessionError || !sessionData.session?.user) {
+    if (sessionError || !session?.user) {
       setAdminId("");
       setUserEmail("");
       setChecking(false);
       return;
     }
 
-    const user = sessionData.session.user;
-    const normalizedEmail = user.email?.toLowerCase() || "";
+    const normalizedEmail = session.user.email?.toLowerCase() || "";
 
     if (normalizedEmail !== ADMIN_EMAIL.toLowerCase()) {
       await supabase.auth.signOut();
-      setError("This email is not authorized to access the admin dashboard.");
-      setAdminId("");
-      setUserEmail("");
-      setChecking(false);
-      return;
-    }
-
-    const { data: adminRecord, error: adminError } = await supabase
-      .from("admin_users")
-      .select("user_id,email")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (adminError || !adminRecord) {
       setError(
-        adminError?.message ||
-          "Your email is signed in, but its account is not registered as an administrator."
+        "This email is not authorized to access the admin dashboard."
       );
       setAdminId("");
       setUserEmail("");
@@ -132,7 +124,7 @@ export default function AdminPage() {
       return;
     }
 
-    setAdminId(user.id);
+    setAdminId(session.user.id);
     setUserEmail(normalizedEmail);
     setChecking(false);
   }, []);
@@ -192,22 +184,29 @@ export default function AdminPage() {
   }, [verifyAdmin]);
 
   useEffect(() => {
-    if (adminId) loadDashboard();
+    if (adminId) {
+      loadDashboard();
+    }
   }, [adminId, loadDashboard]);
 
-  async function requestMagicLink(event: FormEvent<HTMLFormElement>) {
+  async function requestMagicLink(
+    event: FormEvent<HTMLFormElement>
+  ) {
     event.preventDefault();
     setError("");
     setNotice("");
+    setLinkSent(false);
 
     if (email.trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-      setError("Only the authorized MOSCO Developer email can sign in.");
+      setError(
+        "Only the authorized MOSCO Developer email can sign in."
+      );
       return;
     }
 
     setSendingLink(true);
 
-    const { error } = await supabase.auth.signInWithOtp({
+    const { error: authError } = await supabase.auth.signInWithOtp({
       email: ADMIN_EMAIL,
       options: {
         emailRedirectTo: `${window.location.origin}/admin`,
@@ -217,13 +216,15 @@ export default function AdminPage() {
 
     setSendingLink(false);
 
-    if (error) {
-      setError(error.message);
+    if (authError) {
+      setError(authError.message);
       return;
     }
 
     setLinkSent(true);
-    setNotice("Secure sign-in link sent. Open the email and click the link on this device.");
+    setNotice(
+      "Secure sign-in link sent. Open the email and click the link."
+    );
   }
 
   async function logout() {
@@ -234,13 +235,13 @@ export default function AdminPage() {
   }
 
   async function updateEnquiry(id: string, status: string) {
-    const { error } = await supabase
+    const { error: updateError } = await supabase
       .from("project_enquiries")
       .update({ status })
       .eq("id", id);
 
-    if (error) {
-      setError(error.message);
+    if (updateError) {
+      setError(updateError.message);
       return;
     }
 
@@ -257,7 +258,8 @@ export default function AdminPage() {
       `Hello ${item.client_name},\n\nThank you for submitting your project request to MOSCO Developer.\n\nI have reviewed your request and would like to discuss the next steps with you.\n\nRegards,\nMOSCO Developer`
     );
 
-    window.location.href = `mailto:${item.email}?subject=${subject}&body=${body}`;
+    window.location.href =
+      `mailto:${item.email}?subject=${subject}&body=${body}`;
   }
 
   function whatsappReply(item: Enquiry) {
@@ -299,9 +301,16 @@ export default function AdminPage() {
       return;
     }
 
+    if (!adminId) {
+      setError("Your administrator session has expired.");
+      return;
+    }
+
     setLoading(true);
 
-    const extension = projectPhoto.name.split(".").pop()?.toLowerCase() || "jpg";
+    const extension =
+      projectPhoto.name.split(".").pop()?.toLowerCase() || "jpg";
+
     const storagePath = `${adminId}/${Date.now()}.${extension}`;
 
     const { error: uploadError } = await supabase.storage
@@ -335,7 +344,10 @@ export default function AdminPage() {
       });
 
     if (insertError) {
-      await supabase.storage.from("client-photos").remove([storagePath]);
+      await supabase.storage
+        .from("client-photos")
+        .remove([storagePath]);
+
       setLoading(false);
       setError(`Project could not be saved: ${insertError.message}`);
       return;
@@ -349,35 +361,39 @@ export default function AdminPage() {
       github_url: "",
       status: "in_progress",
     });
+
     setProjectPhoto(null);
     setNotice("Project and photo uploaded. Publish it when ready.");
     setLoading(false);
+
     await loadDashboard();
   }
 
   async function toggleProject(item: Project) {
-    const { error } = await supabase
+    const { error: updateError } = await supabase
       .from("portfolio_projects")
       .update({ published: !item.published })
       .eq("id", item.id);
 
-    if (error) setError(error.message);
-    else {
-      setNotice(item.published ? "Project hidden." : "Project published.");
-      await loadDashboard();
+    if (updateError) {
+      setError(updateError.message);
+      return;
     }
+
+    setNotice(item.published ? "Project hidden." : "Project published.");
+    await loadDashboard();
   }
 
   async function deleteProject(item: Project) {
     if (!window.confirm(`Delete "${item.title}"?`)) return;
 
-    const { error } = await supabase
+    const { error: deleteError } = await supabase
       .from("portfolio_projects")
       .delete()
       .eq("id", item.id);
 
-    if (error) {
-      setError(error.message);
+    if (deleteError) {
+      setError(deleteError.message);
       return;
     }
 
@@ -385,7 +401,9 @@ export default function AdminPage() {
     await loadDashboard();
   }
 
-  async function uploadTestimonial(event: FormEvent<HTMLFormElement>) {
+  async function uploadTestimonial(
+    event: FormEvent<HTMLFormElement>
+  ) {
     event.preventDefault();
     setError("");
     setNotice("");
@@ -405,9 +423,16 @@ export default function AdminPage() {
       return;
     }
 
+    if (!adminId) {
+      setError("Your administrator session has expired.");
+      return;
+    }
+
     setLoading(true);
 
-    const extension = videoFile.name.split(".").pop()?.toLowerCase() || "mp4";
+    const extension =
+      videoFile.name.split(".").pop()?.toLowerCase() || "mp4";
+
     const storagePath = `${adminId}/${Date.now()}.${extension}`;
 
     const { error: uploadError } = await supabase.storage
@@ -451,29 +476,40 @@ export default function AdminPage() {
     setVideoFile(null);
     setNotice("Video uploaded. Publish it when ready.");
     setLoading(false);
+
     await loadDashboard();
   }
 
   async function toggleTestimonial(item: Testimonial) {
-    const { error } = await supabase
+    const { error: updateError } = await supabase
       .from("video_testimonials")
       .update({ published: !item.published })
       .eq("id", item.id);
 
-    if (error) setError(error.message);
-    else await loadDashboard();
+    if (updateError) {
+      setError(updateError.message);
+      return;
+    }
+
+    setNotice(
+      item.published
+        ? "Testimonial hidden."
+        : "Testimonial published."
+    );
+
+    await loadDashboard();
   }
 
   async function deleteTestimonial(item: Testimonial) {
     if (!window.confirm("Delete this video testimonial?")) return;
 
-    const { error } = await supabase
+    const { error: deleteError } = await supabase
       .from("video_testimonials")
       .delete()
       .eq("id", item.id);
 
-    if (error) {
-      setError(error.message);
+    if (deleteError) {
+      setError(deleteError.message);
       return;
     }
 
@@ -482,43 +518,56 @@ export default function AdminPage() {
   }
 
   async function toggleReview(item: Review) {
-    const { error } = await supabase
+    const { error: updateError } = await supabase
       .from("client_reviews")
       .update({ approved: !item.approved })
       .eq("id", item.id);
 
-    if (error) setError(error.message);
-    else await loadDashboard();
+    if (updateError) {
+      setError(updateError.message);
+      return;
+    }
+
+    setNotice(
+      item.approved
+        ? "Review hidden from the public website."
+        : "Review published successfully."
+    );
+
+    await loadDashboard();
   }
 
-  async function toggleReview(item: Review) {
-  const { error } = await supabase
-    .from("client_reviews")
-    .update({ approved: !item.approved })
-    .eq("id", item.id);
+  async function deleteReview(id: string) {
+    if (!window.confirm("Are you sure you want to delete this review?")) {
+      return;
+    }
 
-  if (error) {
-    setError(error.message);
-    return;
-  }
+    const { error: deleteError } = await supabase
+      .from("client_reviews")
+      .delete()
+      .eq("id", id);
 
-  setNotice(
-    item.approved
-      ? "Review hidden from the public website."
-      : "Review published successfully."
-  );
+    if (deleteError) {
+      setError(deleteError.message);
+      return;
+    }
 
-  await loadDashboard();
+    setNotice("Client review deleted.");
+    await loadDashboard();
   }
 
   const panel =
     "rounded-2xl border border-white/10 bg-[#101e31] p-5 md:p-7";
+
   const field =
     "w-full rounded-xl border border-white/10 bg-[#07111f] px-4 py-3 text-white outline-none focus:border-blue-500";
+
   const primary =
     "rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-500 disabled:opacity-50";
+
   const secondary =
     "rounded-xl border border-white/15 px-4 py-2 text-sm text-slate-200 hover:border-blue-400";
+
   const danger =
     "rounded-xl border border-red-500/30 px-4 py-2 text-sm text-red-300 hover:bg-red-500/10";
 
@@ -545,11 +594,13 @@ export default function AdminPage() {
             MOSCO DEVELOPER / SECURE ACCESS
           </p>
 
-          <h1 className="mt-3 text-3xl font-bold">Admin Dashboard</h1>
+          <h1 className="mt-3 text-3xl font-bold">
+            Admin Dashboard
+          </h1>
 
           <p className="mt-3 leading-7 text-slate-400">
-            Request a secure sign-in link. Open the email link to access
-            your administrator workspace.
+            Request a secure sign-in link. Open the email link to
+            access your administrator workspace.
           </p>
 
           <label className="mb-2 mt-7 block text-sm text-slate-300">
@@ -560,20 +611,29 @@ export default function AdminPage() {
             type="email"
             required
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(event) => setEmail(event.target.value)}
             className={field}
           />
 
           <button
+            type="submit"
             disabled={sendingLink}
             className={`${primary} mt-5 w-full`}
           >
-            {sendingLink ? "Sending secure link..." : "Email me a sign-in link →"}
+            {sendingLink
+              ? "Sending secure link..."
+              : "Email me a sign-in link →"}
           </button>
 
           {linkSent && (
             <p className="mt-4 rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-300">
               Sign-in link sent. Check your inbox and spam folder.
+            </p>
+          )}
+
+          {notice && (
+            <p className="mt-4 rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-300">
+              {notice}
             </p>
           )}
 
@@ -598,7 +658,10 @@ export default function AdminPage() {
           <span className="grid h-12 w-12 place-items-center rounded-xl bg-blue-600 text-2xl">
             M
           </span>
-          <span>MOSCO<span className="text-blue-400">DEV.</span></span>
+
+          <span>
+            MOSCO<span className="text-blue-400">DEV.</span>
+          </span>
         </a>
 
         <p className="mb-4 mt-8 font-mono text-xs tracking-[.25em] text-slate-500">
@@ -606,13 +669,15 @@ export default function AdminPage() {
         </p>
 
         <nav className="grid grid-cols-2 gap-2 md:grid-cols-1">
-          {([
-            ["overview", "Overview"],
-            ["enquiries", "Project enquiries"],
-            ["projects", "Portfolio projects"],
-            ["testimonials", "Video testimonials"],
-            ["reviews", "Client reviews"],
-          ] as [Tab, string][]).map(([key, label]) => (
+          {(
+            [
+              ["overview", "Overview"],
+              ["enquiries", "Project enquiries"],
+              ["projects", "Portfolio projects"],
+              ["testimonials", "Video testimonials"],
+              ["reviews", "Client reviews"],
+            ] as [Tab, string][]
+          ).map(([key, label]) => (
             <button
               key={key}
               onClick={() => setTab(key)}
@@ -628,10 +693,17 @@ export default function AdminPage() {
         </nav>
 
         <div className="mt-7 border-t border-white/10 pt-5 md:mt-12">
-          <p className="break-all text-xs text-slate-400">{userEmail}</p>
-          <button onClick={logout} className={`${danger} mt-4 w-full`}>
+          <p className="break-all text-xs text-slate-400">
+            {userEmail}
+          </p>
+
+          <button
+            onClick={logout}
+            className={`${danger} mt-4 w-full`}
+          >
             Sign out
           </button>
+
           <a href="/" className="mt-5 block text-sm text-blue-300">
             View website ↗
           </a>
@@ -644,6 +716,7 @@ export default function AdminPage() {
             <p className="font-mono text-xs tracking-[.25em] text-blue-400">
               MOSCO DEVELOPER / CONTROL CENTER
             </p>
+
             <h1 className="mt-2 text-3xl font-bold md:text-4xl">
               {tab === "overview" && "Dashboard overview"}
               {tab === "enquiries" && "Project enquiries"}
@@ -670,14 +743,25 @@ export default function AdminPage() {
           </div>
         )}
 
-        {loading && <p className="mb-5 text-sm text-slate-400">Loading...</p>}
+        {loading && (
+          <p className="mb-5 text-sm text-slate-400">
+            Loading...
+          </p>
+        )}
 
         {tab === "overview" && (
           <>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {[
                 ["Project requests", enquiries.length],
-                ["New requests", enquiries.filter((x) => x.status === "pending" || x.status === "new").length],
+                [
+                  "New requests",
+                  enquiries.filter(
+                    (item) =>
+                      item.status === "pending" ||
+                      item.status === "new"
+                  ).length,
+                ],
                 ["Portfolio projects", projects.length],
                 ["Video testimonials", testimonials.length],
               ].map(([label, value]) => (
@@ -689,23 +773,34 @@ export default function AdminPage() {
             </div>
 
             <div className={`${panel} mt-6`}>
-              <h2 className="text-xl font-bold">Latest project requests</h2>
+              <h2 className="text-xl font-bold">
+                Latest project requests
+              </h2>
+
               {enquiries.slice(0, 5).map((item) => (
                 <div
                   key={item.id}
                   className="flex flex-wrap justify-between gap-3 border-b border-white/10 py-4 last:border-0"
                 >
                   <div>
-                    <p className="font-semibold">{item.client_name}</p>
+                    <p className="font-semibold">
+                      {item.client_name}
+                    </p>
                     <p className="text-sm text-slate-400">
                       {item.project_title} · {item.email}
                     </p>
                   </div>
-                  <span className="text-sm text-blue-300">{item.status}</span>
+
+                  <span className="text-sm text-blue-300">
+                    {item.status}
+                  </span>
                 </div>
               ))}
+
               {enquiries.length === 0 && (
-                <p className="mt-4 text-slate-400">No requests received yet.</p>
+                <p className="mt-4 text-slate-400">
+                  No requests received yet.
+                </p>
               )}
             </div>
           </>
@@ -713,7 +808,9 @@ export default function AdminPage() {
 
         {tab === "enquiries" && (
           <div className={panel}>
-            <h2 className="mb-5 text-xl font-bold">Client project requests</h2>
+            <h2 className="mb-5 text-xl font-bold">
+              Client project requests
+            </h2>
 
             {enquiries.map((item) => (
               <article
@@ -722,7 +819,10 @@ export default function AdminPage() {
               >
                 <div className="flex flex-wrap justify-between gap-4">
                   <div>
-                    <h3 className="text-lg font-bold">{item.project_title}</h3>
+                    <h3 className="text-lg font-bold">
+                      {item.project_title}
+                    </h3>
+
                     <p className="mt-1 text-sm text-slate-400">
                       {item.client_name} · {item.email}
                     </p>
@@ -730,8 +830,10 @@ export default function AdminPage() {
 
                   <select
                     value={item.status}
-                    onChange={(e) => updateEnquiry(item.id, e.target.value)}
-                    className={field + " w-auto"}
+                    onChange={(event) =>
+                      updateEnquiry(item.id, event.target.value)
+                    }
+                    className={`${field} w-auto`}
                   >
                     <option value="pending">Pending</option>
                     <option value="reviewing">Reviewing</option>
@@ -742,12 +844,21 @@ export default function AdminPage() {
                 </div>
 
                 <div className="mt-4 grid gap-3 text-sm text-slate-300 sm:grid-cols-2">
-                  <p>Category: {item.project_type || "Not specified"}</p>
-                  <p>WhatsApp: {item.whatsapp || "Not provided"}</p>
-                  <p>Delivery: {item.delivery_date || "Not specified"}</p>
-                  <p>Budget: {item.budget || "Not specified"}</p>
+                  <p>
+                    Category: {item.project_type || "Not specified"}
+                  </p>
+                  <p>
+                    WhatsApp: {item.whatsapp || "Not provided"}
+                  </p>
+                  <p>
+                    Delivery: {item.delivery_date || "Not specified"}
+                  </p>
+                  <p>
+                    Budget: {item.budget || "Not specified"}
+                  </p>
                   <p className="sm:col-span-2">
-                    Received: {new Date(item.created_at).toLocaleString()}
+                    Received:{" "}
+                    {new Date(item.created_at).toLocaleString()}
                   </p>
                 </div>
 
@@ -755,16 +866,24 @@ export default function AdminPage() {
                   <p className="mb-2 text-xs uppercase tracking-wider text-slate-500">
                     Project explanation
                   </p>
+
                   <p className="whitespace-pre-wrap leading-7 text-slate-200">
                     {item.project_description}
                   </p>
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-3">
-                  <button onClick={() => emailReply(item)} className={primary}>
+                  <button
+                    onClick={() => emailReply(item)}
+                    className={primary}
+                  >
                     Reply by email ↗
                   </button>
-                  <button onClick={() => whatsappReply(item)} className={secondary}>
+
+                  <button
+                    onClick={() => whatsappReply(item)}
+                    className={secondary}
+                  >
                     Reply on WhatsApp ↗
                   </button>
                 </div>
@@ -772,29 +891,46 @@ export default function AdminPage() {
             ))}
 
             {enquiries.length === 0 && (
-              <p className="text-slate-400">No project enquiries yet.</p>
+              <p className="text-slate-400">
+                No project enquiries yet.
+              </p>
             )}
           </div>
         )}
 
         {tab === "projects" && (
           <>
-            <form onSubmit={addProject} className={`${panel} mb-6 space-y-4`}>
-              <h2 className="text-xl font-bold">Add a portfolio project</h2>
+            <form
+              onSubmit={addProject}
+              className={`${panel} mb-6 space-y-4`}
+            >
+              <h2 className="text-xl font-bold">
+                Add a portfolio project
+              </h2>
 
               <input
                 required
                 maxLength={150}
                 placeholder="Project title"
                 value={project.title}
-                onChange={(e) => setProject({ ...project, title: e.target.value })}
+                onChange={(event) =>
+                  setProject({
+                    ...project,
+                    title: event.target.value,
+                  })
+                }
                 className={field}
               />
 
               <input
                 placeholder="Category"
                 value={project.category}
-                onChange={(e) => setProject({ ...project, category: e.target.value })}
+                onChange={(event) =>
+                  setProject({
+                    ...project,
+                    category: event.target.value,
+                  })
+                }
                 className={field}
               />
 
@@ -802,7 +938,12 @@ export default function AdminPage() {
                 rows={4}
                 placeholder="Project description"
                 value={project.description}
-                onChange={(e) => setProject({ ...project, description: e.target.value })}
+                onChange={(event) =>
+                  setProject({
+                    ...project,
+                    description: event.target.value,
+                  })
+                }
                 className={field}
               />
 
@@ -810,7 +951,12 @@ export default function AdminPage() {
                 type="url"
                 placeholder="Live project URL (optional)"
                 value={project.project_url}
-                onChange={(e) => setProject({ ...project, project_url: e.target.value })}
+                onChange={(event) =>
+                  setProject({
+                    ...project,
+                    project_url: event.target.value,
+                  })
+                }
                 className={field}
               />
 
@@ -818,13 +964,23 @@ export default function AdminPage() {
                 type="url"
                 placeholder="GitHub repository URL (optional)"
                 value={project.github_url}
-                onChange={(e) => setProject({ ...project, github_url: e.target.value })}
+                onChange={(event) =>
+                  setProject({
+                    ...project,
+                    github_url: event.target.value,
+                  })
+                }
                 className={field}
               />
 
               <select
                 value={project.status}
-                onChange={(e) => setProject({ ...project, status: e.target.value })}
+                onChange={(event) =>
+                  setProject({
+                    ...project,
+                    status: event.target.value,
+                  })
+                }
                 className={field}
               >
                 <option value="in_progress">In development</option>
@@ -837,13 +993,19 @@ export default function AdminPage() {
                 <label className="mb-2 block text-sm text-slate-300">
                   Project cover photo (maximum 5 MB)
                 </label>
+
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => setProjectPhoto(e.target.files?.[0] || null)}
+                  onChange={(event) =>
+                    setProjectPhoto(
+                      event.target.files?.[0] || null
+                    )
+                  }
                   className="block w-full text-sm text-slate-300 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-600 file:px-4 file:py-3 file:font-semibold file:text-white"
                   required
                 />
+
                 {projectPhoto && (
                   <p className="mt-2 text-xs text-slate-400">
                     Selected: {projectPhoto.name}
@@ -851,18 +1013,26 @@ export default function AdminPage() {
                 )}
               </div>
 
-              <button disabled={loading} className={primary}>
-                {loading ? "Uploading project..." : "Upload project and photo"}
+              <button
+                type="submit"
+                disabled={loading}
+                className={primary}
+              >
+                {loading
+                  ? "Uploading project..."
+                  : "Upload project and photo"}
               </button>
 
               <p className="text-xs leading-5 text-slate-500">
-                New projects are saved as unpublished. Publish them below when
-                you are ready for visitors to see them.
+                New projects are saved as unpublished. Publish them
+                below when you are ready for visitors to see them.
               </p>
             </form>
 
             <div className={panel}>
-              <h2 className="mb-5 text-xl font-bold">Saved projects</h2>
+              <h2 className="mb-5 text-xl font-bold">
+                Saved projects
+              </h2>
 
               {projects.map((item) => (
                 <div
@@ -880,21 +1050,35 @@ export default function AdminPage() {
 
                   <div className="min-w-0 flex-1">
                     <h3 className="font-bold">{item.title}</h3>
+
                     <p className="mt-1 text-sm text-slate-400">
                       {item.category || "Uncategorized"} · {item.status}
                     </p>
+
                     <p className="mt-2 text-sm text-slate-300">
                       {item.description}
                     </p>
+
                     <p className="mt-2 text-xs text-blue-300">
-                      {item.published ? "Published on website" : "Hidden from website"}
+                      {item.published
+                        ? "Published on website"
+                        : "Hidden from website"}
                     </p>
 
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <button onClick={() => toggleProject(item)} className={secondary}>
-                        {item.published ? "Hide project" : "Publish project"}
+                      <button
+                        onClick={() => toggleProject(item)}
+                        className={secondary}
+                      >
+                        {item.published
+                          ? "Hide project"
+                          : "Publish project"}
                       </button>
-                      <button onClick={() => deleteProject(item)} className={danger}>
+
+                      <button
+                        onClick={() => deleteProject(item)}
+                        className={danger}
+                      >
                         Delete
                       </button>
                     </div>
@@ -903,7 +1087,9 @@ export default function AdminPage() {
               ))}
 
               {projects.length === 0 && (
-                <p className="text-slate-400">No portfolio projects added yet.</p>
+                <p className="text-slate-400">
+                  No portfolio projects added yet.
+                </p>
               )}
             </div>
           </>
@@ -911,14 +1097,21 @@ export default function AdminPage() {
 
         {tab === "testimonials" && (
           <>
-            <form onSubmit={uploadTestimonial} className={`${panel} mb-6 space-y-4`}>
-              <h2 className="text-xl font-bold">Upload client video testimonial</h2>
+            <form
+              onSubmit={uploadTestimonial}
+              className={`${panel} mb-6 space-y-4`}
+            >
+              <h2 className="text-xl font-bold">
+                Upload client video testimonial
+              </h2>
 
               <input
                 required
                 placeholder="Client name"
                 value={clientName}
-                onChange={(e) => setClientName(e.target.value)}
+                onChange={(event) =>
+                  setClientName(event.target.value)
+                }
                 className={field}
               />
 
@@ -926,7 +1119,9 @@ export default function AdminPage() {
                 required
                 placeholder="Client location"
                 value={clientLocation}
-                onChange={(e) => setClientLocation(e.target.value)}
+                onChange={(event) =>
+                  setClientLocation(event.target.value)
+                }
                 className={field}
               />
 
@@ -934,36 +1129,62 @@ export default function AdminPage() {
                 type="file"
                 accept="video/mp4,video/webm,video/quicktime"
                 required
-                onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
+                onChange={(event) =>
+                  setVideoFile(event.target.files?.[0] || null)
+                }
                 className="block w-full text-sm text-slate-300"
               />
 
-              <button disabled={loading} className={primary}>
+              <button
+                type="submit"
+                disabled={loading}
+                className={primary}
+              >
                 {loading ? "Uploading video..." : "Upload video"}
               </button>
             </form>
 
             <div className={panel}>
-              <h2 className="mb-5 text-xl font-bold">Saved testimonials</h2>
+              <h2 className="mb-5 text-xl font-bold">
+                Saved testimonials
+              </h2>
 
               {testimonials.map((item) => (
-                <div key={item.id} className="mb-6 border-b border-white/10 pb-6">
+                <div
+                  key={item.id}
+                  className="mb-6 border-b border-white/10 pb-6"
+                >
                   <video
                     src={item.video_url}
                     controls
                     preload="metadata"
                     className="mb-3 max-h-72 w-full rounded-xl bg-black"
                   />
-                  <p className="font-semibold">{item.client_name}</p>
-                  <p className="text-sm text-slate-400">{item.location}</p>
+
+                  <p className="font-semibold">
+                    {item.client_name}
+                  </p>
+
+                  <p className="text-sm text-slate-400">
+                    {item.location}
+                  </p>
+
                   <p className="mt-1 text-xs text-blue-300">
                     {item.published ? "Published" : "Hidden"}
                   </p>
-                  <div className="mt-3 flex gap-2">
-                    <button onClick={() => toggleTestimonial(item)} className={secondary}>
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      onClick={() => toggleTestimonial(item)}
+                      className={secondary}
+                    >
                       {item.published ? "Hide" : "Publish"}
                     </button>
-                    <button onClick={() => deleteTestimonial(item)} className={danger}>
+
+                    <button
+                      onClick={() => deleteTestimonial(item)}
+                      className={danger}
+                    >
                       Delete
                     </button>
                   </div>
@@ -971,74 +1192,85 @@ export default function AdminPage() {
               ))}
 
               {testimonials.length === 0 && (
-                <p className="text-slate-400">No testimonials uploaded yet.</p>
+                <p className="text-slate-400">
+                  No testimonials uploaded yet.
+                </p>
               )}
             </div>
           </>
         )}
-        
+
         {tab === "reviews" && (
-  <div className="admin-panel">
-    <h2>Manage client reviews</h2>
+          <div className={panel}>
+            <h2 className="mb-5 text-xl font-bold">
+              Manage client reviews
+            </h2>
 
-    {reviews.map((item) => (
-      <div className="admin-list-row" key={item.id}>
-        <div className="flex items-center gap-4">
-          {item.photo_url && (
-            <img
-              src={item.photo_url}
-              alt={item.client_name}
-              className="h-16 w-16 rounded-full object-cover"
-            />
-          )}
+            {reviews.map((item) => (
+              <div
+                key={item.id}
+                className="mb-5 flex flex-col gap-4 border-b border-white/10 pb-5 last:border-0"
+              >
+                <div className="flex items-center gap-4">
+                  {item.photo_url && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={item.photo_url}
+                      alt={item.client_name}
+                      className="h-16 w-16 rounded-full object-cover"
+                    />
+                  )}
 
-          <div>
-            <strong>{item.client_name}</strong>
-            <p>{item.location}</p>
+                  <div>
+                    <strong>{item.client_name}</strong>
 
-            <span className="review-rating">
-              {"★".repeat(item.rating)}
-              {"☆".repeat(5 - item.rating)}
-            </span>
+                    <p className="text-sm text-slate-400">
+                      {item.location}
+                    </p>
 
-            <p>
-              {item.approved
-                ? "Published on website"
-                : "Awaiting publication"}
-            </p>
-          </div>
-        </div>
+                    <span className="text-yellow-400">
+                      {"★".repeat(
+                        Math.min(5, Math.max(0, item.rating))
+                      )}
+                      {"☆".repeat(
+                        5 - Math.min(5, Math.max(0, item.rating))
+                      )}
+                    </span>
 
-        <div className="admin-actions">
-          <button
-            className="admin-refresh"
-            onClick={() => toggleReview(item)}
-          >
-            {item.approved ? "Hide review" : "Publish review"}
-          </button>
+                    <p className="mt-1 text-xs text-blue-300">
+                      {item.approved
+                        ? "Published on website"
+                        : "Awaiting publication"}
+                    </p>
+                  </div>
+                </div>
 
-          <button
-            className="admin-danger"
-            onClick={() => deleteReview(item.id)}
-          >
-            Delete
-          </button>
-      </div>
-    ))}
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    className={secondary}
+                    onClick={() => toggleReview(item)}
+                  >
+                    {item.approved ? "Hide review" : "Publish review"}
+                  </button>
 
-    {reviews.length === 0 && (
-      <p className="admin-muted">
-        No client reviews submitted yet.
-      </p>
-    )}
-  </div>
-)}
-        {reviews.length === 0 && (
-              <p className="text-slate-400">No reviews submitted yet.</p>
+                  <button
+                    className={danger}
+                    onClick={() => deleteReview(item.id)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            {reviews.length === 0 && (
+              <p className="text-slate-400">
+                No client reviews submitted yet.
+              </p>
             )}
           </div>
         )}
       </section>
     </main>
   );
-  }
+}
