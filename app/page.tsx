@@ -1,6 +1,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import VideoTestimonials from "../components/VideoTestimonials";
 
 export const metadata: Metadata = {
   title: "MOSCO Developer | Full-Stack Web Developer",
@@ -79,8 +80,6 @@ export default function Home() {
     <main>
       {/* HERO */}
       <section className="hero">
-        <HeroBackgroundVideo />
-
         <div className="hero-content">
           <div className="availability">
             <span className="pulse" />
@@ -361,11 +360,29 @@ export default function Home() {
           05 / CLIENT TESTIMONIALS
         </div>
 
-        <VideoTestimonials />
+        <div className="section-heading">
+          <h2>
+            Hear from the people
+            <br />
+            <span className="blue">I've worked with.</span>
+          </h2>
 
-        <Link href="/reviews" className="text-link">
-          Read client reviews ↗
-        </Link>
+          <p>
+            Real client experiences and feedback shared through video.
+          </p>
+        </div>
+
+        <VideoTestimonials limit={3} />
+
+        <div className="hero-actions" style={{ marginTop: "32px" }}>
+          <Link href="/testimonials" className="button primary">
+            Watch All Video Testimonials ↗
+          </Link>
+
+          <Link href="/reviews" className="button secondary">
+            Read Client Reviews
+          </Link>
+        </div>
       </section>
 
       {/* CONTACT */}
@@ -386,14 +403,14 @@ export default function Home() {
         </p>
 
         <a
-  href="https://wa.me/2349030108446?text=Hello%20MOSCO%20Developer%2C%20I%20would%20like%20to%20discuss%20a%20project."
-  target="_blank"
-  rel="noopener noreferrer"
-  className="inline-flex items-center justify-center rounded-xl border border-blue-500 px-6 py-4 font-semibold text-blue-400 transition hover:bg-blue-600 hover:text-white"
->
-  Discuss a Project on WhatsApp ↗
-</a>
-        
+          href="https://wa.me/2349030108446?text=Hello%20MOSCO%20Developer%2C%20I%20would%20like%20to%20discuss%20a%20project."
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center justify-center rounded-xl border border-blue-500 px-6 py-4 font-semibold text-blue-400 transition hover:bg-blue-600 hover:text-white"
+        >
+          Discuss a Project on WhatsApp ↗
+        </a>
+
         <Link href="/contact" className="button primary">
           Start a Project ↗
         </Link>
