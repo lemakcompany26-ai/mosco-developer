@@ -80,6 +80,24 @@ export default function Home() {
     <main>
       {/* HERO */}
       <section className="hero">
+  {/* MOSCO DEVELOPER BACKGROUND ADVERTISEMENT */}
+  <video
+    className="hero-background-video"
+    autoPlay
+    muted
+    loop
+    playsInline
+    preload="metadata"
+    aria-hidden="true"
+  >
+    <source
+      src="/mosco-developer-advert.mp4"
+      type="video/mp4"
+    />
+  </video>
+
+  <div className="hero-overlay" />
+
         <div className="hero-content">
           <div className="availability">
             <span className="pulse" />
