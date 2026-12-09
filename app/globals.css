@@ -1692,3 +1692,387 @@ main {
   padding-top: 80px;
   padding-bottom: 80px;
 }
+
+/* MOSCO DEVELOPER TRAININGS */
+
+.training-page {
+  background: #07111f;
+  color: #f5f8ff;
+  min-height: 100vh;
+}
+
+.training-hero {
+  padding: 110px 7%;
+  background:
+    radial-gradient(circle at 80% 30%, rgba(22,119,255,.3), transparent 38%),
+    linear-gradient(135deg, #07111f, #102c55);
+}
+
+.training-eyebrow {
+  display: block;
+  color: #52a5ff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  margin-bottom: 18px;
+}
+
+.training-hero h1 {
+  font-size: clamp(42px, 7vw, 76px);
+  line-height: 1.08;
+  font-weight: 850;
+  margin: 20px 0;
+}
+
+.training-hero h1 span {
+  color: #39a1ff;
+}
+
+.training-hero > p {
+  max-width: 650px;
+  color: #bdcbe0;
+  line-height: 1.8;
+  margin-bottom: 30px;
+}
+
+.training-section {
+  padding: 85px 7%;
+}
+
+.training-section-heading {
+  max-width: 700px;
+  margin-bottom: 40px;
+}
+
+.training-section-heading h2,
+.training-interview-info h2 {
+  font-size: clamp(28px, 4vw, 44px);
+  margin-bottom: 14px;
+}
+
+.training-section-heading p {
+  color: #aebed2;
+  line-height: 1.8;
+}
+
+.training-program-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 22px;
+}
+
+.training-program-card {
+  padding: 28px;
+  border: 1px solid rgba(87,153,255,.2);
+  border-radius: 18px;
+  background: #101e31;
+  transition: .3s ease;
+}
+
+.training-program-card:hover {
+  transform: translateY(-5px);
+  border-color: #1677ff;
+}
+
+.training-program-number {
+  display: inline-flex;
+  color: #48a4ff;
+  font-weight: 800;
+  margin-bottom: 18px;
+}
+
+.training-program-card h3 {
+  font-size: 21px;
+  margin-bottom: 12px;
+}
+
+.training-program-card p {
+  color: #aebed2;
+  line-height: 1.7;
+  min-height: 75px;
+}
+
+.training-program-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 20px 0;
+}
+
+.training-program-meta span {
+  font-size: 11px;
+  padding: 7px 10px;
+  background: #172c47;
+  border-radius: 20px;
+  color: #8fc5ff;
+}
+
+.training-text-link {
+  color: #58aaff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.training-application {
+  background: #0b192b;
+}
+
+.training-form-card {
+  max-width: 760px;
+  margin: auto;
+  background: #101e31;
+  border: 1px solid rgba(87,153,255,.25);
+  border-radius: 22px;
+  padding: clamp(20px, 5vw, 42px);
+}
+
+.training-progress-heading {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+.training-progress {
+  height: 7px;
+  background: #253750;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.training-progress > div {
+  height: 100%;
+  background: linear-gradient(90deg, #1677ff, #45b4ff);
+  transition: width .3s ease;
+}
+
+.training-step-list {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  margin: 24px 0 35px;
+}
+
+.training-step-list span {
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #263950;
+  color: #aabbd0;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.training-step-list span.active,
+.training-step-list span.done {
+  background: #1677ff;
+  color: white;
+}
+
+.training-form-step h3 {
+  font-size: 25px;
+  margin-bottom: 28px;
+}
+
+.training-field {
+  display: block;
+  margin-bottom: 22px;
+}
+
+.training-field > span {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+  margin-bottom: 9px;
+}
+
+.training-field input,
+.training-field select,
+.training-field textarea {
+  width: 100%;
+  padding: 15px;
+  background: #091626;
+  color: white;
+  border: 1px solid #304661;
+  border-radius: 11px;
+  outline: none;
+  font: inherit;
+}
+
+.training-field input:focus,
+.training-field select:focus,
+.training-field textarea:focus {
+  border-color: #2589ff;
+  box-shadow: 0 0 0 3px rgba(22,119,255,.12);
+}
+
+.training-field textarea {
+  resize: vertical;
+  line-height: 1.7;
+}
+
+.training-selected-program,
+.training-review {
+  padding: 20px;
+  background: #091626;
+  border-radius: 12px;
+  margin: 20px 0;
+  line-height: 1.8;
+}
+
+.training-selected-program p,
+.training-review p {
+  color: #b5c6dc;
+  margin-top: 8px;
+}
+
+.training-consent {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  color: #b5c6dc;
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 25px 0;
+}
+
+.training-consent input {
+  margin-top: 5px;
+  accent-color: #1677ff;
+}
+
+.training-form-actions {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 35px;
+}
+
+.training-primary-button,
+.training-secondary-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 14px 23px;
+  border: none;
+  border-radius: 11px;
+  font-weight: 750;
+  cursor: pointer;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.training-primary-button {
+  background: #1677ff;
+  color: white;
+}
+
+.training-primary-button:hover {
+  background: #0862df;
+}
+
+.training-primary-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.training-secondary-button {
+  background: #263950;
+  color: white;
+}
+
+.training-error {
+  color: #ff8585;
+  margin-top: 18px;
+  font-size: 14px;
+}
+
+.training-next-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 18px;
+  margin-top: 30px;
+}
+
+.training-next-grid article {
+  padding: 25px;
+  background: #101e31;
+  border: 1px solid #243c5b;
+  border-radius: 15px;
+}
+
+.training-next-grid strong {
+  color: #48a4ff;
+  font-size: 25px;
+}
+
+.training-next-grid h3 {
+  margin: 15px 0 8px;
+}
+
+.training-next-grid p {
+  color: #aebed2;
+  line-height: 1.7;
+}
+
+.training-success {
+  max-width: 650px;
+  margin: auto;
+  padding: 110px 25px;
+  text-align: center;
+}
+
+.training-success-icon {
+  width: 70px;
+  height: 70px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #087e54;
+  margin: 0 auto 25px;
+  font-size: 35px;
+}
+
+.training-success h1 {
+  font-size: 38px;
+  margin: 15px 0;
+}
+
+.training-success p {
+  color: #b5c6dc;
+  line-height: 1.8;
+  margin: 15px 0;
+}
+
+.training-reference {
+  padding: 18px;
+  margin: 25px 0;
+  background: #142b47;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .training-hero {
+    padding: 80px 6%;
+  }
+
+  .training-section {
+    padding: 60px 6%;
+  }
+
+  .training-form-actions button {
+    width: 100%;
+  }
+
+  .training-step-list span {
+    width: 23px;
+    height: 23px;
+    font-size: 10px;
+  }
+}
