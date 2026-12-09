@@ -5,8 +5,16 @@ import type { FormEvent } from "react";
 import { supabase } from "../../lib/supabase-browser";
 
 type Tab =
-  | "overview" | "appointments" | "enquiries" | "projects"
-  | "testimonials" | "reviews" | "news" | "services" | "trainings" | "paymentmanagement";
+  | "overview"
+  | "appointments"
+  | "enquiries"
+  | "projects"
+  | "testimonials"
+  | "reviews"
+  | "news"
+  | "services"
+  | "trainings"
+  | "payments";
 
 type Appointment = {
   id: string; full_name: string; email: string; whatsapp: string | null;
@@ -1492,17 +1500,7 @@ export default function AdminPage() {
           </>
         )}
         
-        {tab === "payments" && (
-  <PaymentManagement
-    adminId={auth.id}
-    appointments={db.appts}
-    enquiries={db.enq}
-    applications={db.apps}
-    services={db.srvs}
-  />
-)}
-
-        {tab === "trainings" && (
+          {tab === "trainings" && (
           <div className="space-y-7">
             {/* Academy overview */}
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -1903,8 +1901,17 @@ export default function AdminPage() {
             </div>
           </div>
         )}
-      </section>
       
+      {tab === "payments" && (
+  <PaymentManagement
+    adminId={auth.id}
+    appointments={db.appts}
+    enquiries={db.enq}
+    applications={db.apps}
+    services={db.srvs}
+  />
+)}
+</section>
       </main>
   );
   }
