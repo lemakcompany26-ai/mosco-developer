@@ -1,12 +1,12 @@
 "use client";
-
+import PaymentManagement from "./payment-management";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { supabase } from "../../lib/supabase-browser";
 
 type Tab =
   | "overview" | "appointments" | "enquiries" | "projects"
-  | "testimonials" | "reviews" | "news" | "services" | "trainings";
+  | "testimonials" | "reviews" | "news" | "services" | "trainings" | "paymentmanagement";
 
 type Appointment = {
   id: string; full_name: string; email: string; whatsapp: string | null;
@@ -1491,6 +1491,16 @@ export default function AdminPage() {
             </div>
           </>
         )}
+        
+        {tab === "payments" && (
+  <PaymentManagement
+    adminId={auth.id}
+    appointments={db.appts}
+    enquiries={db.enq}
+    applications={db.apps}
+    services={db.srvs}
+  />
+)}
 
         {tab === "trainings" && (
           <div className="space-y-7">
@@ -1894,6 +1904,7 @@ export default function AdminPage() {
           </div>
         )}
       </section>
-    </main>
+      
+      </main>
   );
   }
