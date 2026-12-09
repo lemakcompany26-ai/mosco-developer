@@ -1901,14 +1901,14 @@ export default function AdminPage() {
             </div>
           </div>
         )}
-      
+        
       {tab === "payments" && (
   <PaymentManagement
     adminId=""
-    appointments={db.appts}
-    enquiries={db.enq}
-    applications={db.apps}
-    services={db.srvs}
+    appointments={[]}
+    enquiries={[]}
+    applications={[]}
+    services={[]}
   />
 )}
 </section>
