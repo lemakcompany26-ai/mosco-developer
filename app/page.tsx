@@ -1,4 +1,4 @@
-
+import NewsPreview from "../components/NewsPreview";
 import type { Metadata } from "next";
 import Link from "next/link";
 import VideoTestimonials from "../components/VideoTestimonials";
@@ -402,6 +402,9 @@ export default function Home() {
           </Link>
         </div>
       </section>
+      
+      {/* LATEST NEWS & UPDATES */}
+      <NewsPreview />
 
       {/* CONTACT */}
       <section className="contact-section" id="contact">
