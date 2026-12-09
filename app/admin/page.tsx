@@ -1904,7 +1904,7 @@ export default function AdminPage() {
       
       {tab === "payments" && (
   <PaymentManagement
-    adminId={auth.id}
+    adminId=""
     appointments={db.appts}
     enquiries={db.enq}
     applications={db.apps}
