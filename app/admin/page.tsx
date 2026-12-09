@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { supabase } from "../../lib/supabase-browser";
+import TrainingsPanel from "./trainings-panel";
 
 type Tab =
   | "overview"
@@ -13,7 +14,8 @@ type Tab =
   | "testimonials"
   | "reviews"
   | "news"
-  | "services";
+  | "services"
+  | "trainings";
 
 type Appointment = {
   id: string;
@@ -1265,7 +1267,10 @@ export default function AdminPage() {
       ? `From ${amount}`
       : amount;
   }
+{/* TRAININGS / ACADEMY */}
 
+{tab === "trainings" && <TrainingsPanel />}
+  
   // --------------------------------------------------
   // LOGIN SCREEN
   // --------------------------------------------------
@@ -1358,6 +1363,7 @@ export default function AdminPage() {
     ["reviews", "Client reviews"],
     ["news", "News & updates"],
     ["services", "Services & pricing"],
+    ["trainings", "Trainings / Academy"],
   ];
 
   const pendingAppointments = appointments.filter(
