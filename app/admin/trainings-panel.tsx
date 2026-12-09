@@ -1,7 +1,7 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { supabase } from "../../lib/supabase-browser";
 
 type Program = {
@@ -144,7 +144,7 @@ export default function TrainingsPanel() {
     setForm(EMPTY_PROGRAM);
   }
 
-  async function saveProgram(event: React.FormEvent<HTMLFormElement>) {
+  async function saveProgram(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setNotice("");
