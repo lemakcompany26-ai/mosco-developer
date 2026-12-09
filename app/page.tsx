@@ -189,7 +189,7 @@ export default function Home() {
         </div>
 
         <div>
-          <strong>3</strong>
+          <strong>100+</strong>
           <span>Featured project builds</span>
         </div>
 
