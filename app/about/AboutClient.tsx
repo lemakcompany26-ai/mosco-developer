@@ -66,20 +66,36 @@ const skills = [
   "Full-stack development",
 ];
 
-type MeetingType = "consultation" | "video_call" | "chat";
+const meetingTypes = [
+  { value: "consultation", label: "Consultation" },
+  { value: "video_call", label: "Video call" },
+  { value: "chat", label: "One-on-one chat" },
+  { value: "call", label: "Phone call" },
+  { value: "whatsapp_call", label: "WhatsApp call" },
+  { value: "whatsapp_chat", label: "WhatsApp chat" },
+] as const;
+
+type MeetingType = (typeof meetingTypes)[number]["value"];
+
+const durations = [10, 20, 30, 40, 50, 60, 90, 120, 150, 180];
+
+const today = new Date().toLocaleDateString("en-CA");
 
 export default function AboutClient() {
   const [meetingType, setMeetingType] =
     useState<MeetingType>("consultation");
 
+  const [durationMinutes, setDurationMinutes] = useState(10);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
 
-  const today = new Date().toLocaleDateString("en-CA");
+  const appointmentPrice = (durationMinutes / 10) * 20;
 
   async function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (loading) return;
 
     setLoading(true);
     setMessage("");
@@ -90,14 +106,15 @@ export default function AboutClient() {
 
     const booking = {
       full_name: String(data.get("full_name") || "").trim(),
-      email: String(data.get("email") || "").trim(),
-      whatsapp: String(data.get("whatsapp") || "").trim(),
+      email: String(data.get("email") || "").trim().toLowerCase(),
+      whatsapp: String(data.get("whatsapp") || "").trim() || null,
       meeting_type: meetingType,
+      duration_minutes: durationMinutes,
       preferred_date: String(data.get("preferred_date") || ""),
       preferred_time: String(data.get("preferred_time") || ""),
       timezone: String(data.get("timezone") || "").trim(),
       subject: String(data.get("subject") || "").trim(),
-      message: String(data.get("message") || "").trim(),
+      message: String(data.get("message") || "").trim() || null,
       status: "pending",
     };
 
@@ -106,6 +123,7 @@ export default function AboutClient() {
       !booking.email ||
       !booking.preferred_date ||
       !booking.preferred_time ||
+      !booking.timezone ||
       !booking.subject
     ) {
       setMessage("Please complete all required fields.");
@@ -114,7 +132,19 @@ export default function AboutClient() {
     }
 
     if (booking.preferred_date < today) {
-      setMessage("Please choose a future date.");
+      setMessage("Please choose today or a future date.");
+      setLoading(false);
+      return;
+    }
+
+    if (
+      booking.full_name.length < 2 ||
+      booking.full_name.length > 100 ||
+      booking.email.length > 254 ||
+      booking.subject.length > 150 ||
+      booking.message && booking.message.length > 3000
+    ) {
+      setMessage("Please check the length of the information entered.");
       setLoading(false);
       return;
     }
@@ -128,12 +158,18 @@ export default function AboutClient() {
 
       setSuccess(true);
       setMessage(
-        "Your meeting request has been received! I will review it and contact you to confirm the appointment."
+        `Your ${durationMinutes}-minute appointment request has been received. The estimated fee is $${appointmentPrice.toFixed(
+          2
+        )} USD. I will review your request and send confirmation and manual payment instructions.`
       );
+
       form.reset();
       setMeetingType("consultation");
+      setDurationMinutes(10);
     } catch (error) {
       console.error("Booking error:", error);
+
+      setSuccess(false);
       setMessage(
         "We could not submit your request. Please try again or contact me through WhatsApp."
       );
@@ -422,7 +458,7 @@ export default function AboutClient() {
         </div>
       </section>
 
-      {/* 5, 6 & 7. BOOK A MEETING / VIDEO CALL / CHAT */}
+      {/* 5. APPOINTMENT BOOKING */}
       <section
         id="meeting"
         className="mx-auto max-w-6xl px-6 py-24"
@@ -438,9 +474,9 @@ export default function AboutClient() {
 
           <p className="mx-auto mt-5 max-w-2xl leading-8 text-slate-400">
             Have a project, business idea or technical question?
-            Request a consultation, video call or one-on-one chat.
-            Choose a preferred date and time and I'll get back
-            to you to confirm.
+            Request a consultation, phone call, WhatsApp conversation
+            or video meeting. Select your preferred duration and
+            appointment time.
           </p>
         </div>
 
@@ -506,40 +542,83 @@ export default function AboutClient() {
             </h3>
 
             <p className="mt-2 text-sm leading-6 text-slate-400">
-              Complete the details below. Your appointment is
-              only confirmed after I contact you.
+              Appointment rate: $20 USD per 10 minutes.
+              Your request is reviewed before payment instructions
+              and final confirmation are sent.
             </p>
 
+            {/* MEETING TYPE */}
             <div className="mt-8">
-              <label className="mb-2 block text-sm text-slate-300">
+              <label className="mb-3 block text-sm text-slate-300">
                 Meeting type *
               </label>
 
-              <div className="grid gap-3 sm:grid-cols-3">
-                {[
-                  ["consultation", "Consultation"],
-                  ["video_call", "Video call"],
-                  ["chat", "One-on-one chat"],
-                ].map(([value, label]) => (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {meetingTypes.map((type) => (
                   <button
-                    key={value}
+                    key={type.value}
                     type="button"
-                    onClick={() =>
-                      setMeetingType(value as MeetingType)
-                    }
-                    className={`rounded-xl border p-3 text-sm font-semibold transition ${
-                      meetingType === value
+                    onClick={() => setMeetingType(type.value)}
+                    aria-pressed={meetingType === type.value}
+                    className={`rounded-xl border p-4 text-left text-sm font-semibold transition ${
+                      meetingType === type.value
                         ? "border-blue-500 bg-blue-600/20 text-blue-200"
                         : "border-white/10 bg-[#07111f] text-slate-400 hover:border-blue-500/50"
                     }`}
                   >
-                    {label}
+                    {type.label}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="mt-6 grid gap-5 sm:grid-cols-2">
+            {/* DURATION AND PRICE */}
+            <div className="mt-7 rounded-2xl border border-blue-500/20 bg-[#07111f] p-5">
+              <label className="mb-3 block text-sm font-semibold text-slate-300">
+                Appointment duration *
+              </label>
+
+              <select
+                value={durationMinutes}
+                onChange={(event) =>
+                  setDurationMinutes(Number(event.target.value))
+                }
+                className="w-full rounded-xl border border-white/10 bg-[#101e31] px-4 py-3 text-white outline-none focus:border-blue-500"
+              >
+                {durations.map((duration) => (
+                  <option key={duration} value={duration}>
+                    {duration} minutes
+                  </option>
+                ))}
+              </select>
+
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs uppercase tracking-wider text-slate-500">
+                    Estimated appointment fee
+                  </p>
+                  <p className="mt-1 text-3xl font-black text-blue-300">
+                    ${appointmentPrice.toFixed(2)}
+                    <span className="ml-2 text-sm font-medium text-slate-400">
+                      USD
+                    </span>
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-blue-500/20 bg-blue-500/10 px-4 py-3 text-sm text-blue-200">
+                  $20 / 10 minutes
+                </div>
+              </div>
+
+              <p className="mt-4 text-xs leading-6 text-slate-500">
+                This is the estimated fee based on your selected
+                duration. No payment is collected when you submit
+                this appointment request.
+              </p>
+            </div>
+
+            {/* CLIENT DETAILS */}
+            <div className="mt-7 grid gap-5 sm:grid-cols-2">
               <div>
                 <label className="mb-2 block text-sm text-slate-300">
                   Full name *
@@ -547,7 +626,9 @@ export default function AboutClient() {
                 <input
                   name="full_name"
                   required
+                  minLength={2}
                   maxLength={100}
+                  autoComplete="name"
                   placeholder="Your name"
                   className="booking-input"
                 />
@@ -562,6 +643,7 @@ export default function AboutClient() {
                   type="email"
                   required
                   maxLength={254}
+                  autoComplete="email"
                   placeholder="you@example.com"
                   className="booking-input"
                 />
@@ -574,6 +656,7 @@ export default function AboutClient() {
                 <input
                   name="whatsapp"
                   maxLength={30}
+                  autoComplete="tel"
                   placeholder="+234..."
                   className="booking-input"
                 />
@@ -587,6 +670,7 @@ export default function AboutClient() {
                   name="timezone"
                   required
                   maxLength={80}
+                  defaultValue="Africa/Lagos"
                   placeholder="e.g. Africa/Lagos"
                   className="booking-input"
                 />
@@ -618,6 +702,7 @@ export default function AboutClient() {
               </div>
             </div>
 
+            {/* SUBJECT */}
             <div className="mt-5">
               <label className="mb-2 block text-sm text-slate-300">
                 What would you like to discuss? *
@@ -631,6 +716,7 @@ export default function AboutClient() {
               />
             </div>
 
+            {/* MESSAGE */}
             <div className="mt-5">
               <label className="mb-2 block text-sm text-slate-300">
                 Additional details
@@ -644,6 +730,7 @@ export default function AboutClient() {
               />
             </div>
 
+            {/* SUBMISSION FEEDBACK */}
             {message && (
               <div
                 role="status"
@@ -662,12 +749,15 @@ export default function AboutClient() {
               disabled={loading}
               className="mt-7 w-full rounded-xl bg-blue-600 px-6 py-4 font-bold transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading ? "Submitting request..." : "Request my appointment"}
+              {loading
+                ? "Submitting appointment..."
+                : `Request appointment — $${appointmentPrice.toFixed(2)}`}
             </button>
 
             <p className="mt-4 text-center text-xs leading-6 text-slate-500">
-              Submitting this form sends an appointment request,
-              not an automatically confirmed booking.
+              Your appointment is not confirmed until it has been
+              reviewed and confirmed. Payment instructions will be
+              sent separately after review.
             </p>
           </form>
         </div>
@@ -684,10 +774,18 @@ export default function AboutClient() {
         </p>
 
         <div className="mt-6 flex flex-wrap justify-center gap-6 text-sm text-slate-400">
-          <a href="/" className="hover:text-blue-400">Home</a>
-          <a href="/services" className="hover:text-blue-400">Services</a>
-          <a href="/portfolio" className="hover:text-blue-400">Portfolio</a>
-          <a href="/contact" className="hover:text-blue-400">Contact</a>
+          <a href="/" className="hover:text-blue-400">
+            Home
+          </a>
+          <a href="/services" className="hover:text-blue-400">
+            Services
+          </a>
+          <a href="/portfolio" className="hover:text-blue-400">
+            Portfolio
+          </a>
+          <a href="/contact" className="hover:text-blue-400">
+            Contact
+          </a>
         </div>
 
         <p className="mt-8 text-xs text-slate-600">
@@ -698,14 +796,14 @@ export default function AboutClient() {
       <style jsx global>{`
         .booking-input {
           width: 100%;
-          border: 1px solid rgba(255,255,255,.10);
+          border: 1px solid rgba(255, 255, 255, 0.1);
           border-radius: 12px;
           background: #07111f;
           padding: 14px 15px;
           color: white;
           outline: none;
           font-size: 14px;
-          transition: border-color .2s ease;
+          transition: border-color 0.2s ease;
         }
 
         .booking-input:focus {
@@ -717,7 +815,7 @@ export default function AboutClient() {
         }
 
         .booking-input:disabled {
-          opacity: .6;
+          opacity: 0.6;
         }
       `}</style>
     </main>
