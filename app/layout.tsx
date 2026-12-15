@@ -1,7 +1,7 @@
-
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Navbar from "./components/Navbar";
 import BackgroundMusic from "./components/BackgroundMusic";
+import PWARegister from "./components/PWARegister";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,6 +15,8 @@ export const metadata: Metadata = {
   description:
     "MOSCO Developer builds modern websites, full-stack applications, e-commerce platforms and payment integrations.",
 
+  applicationName: "MOSCO DEVELOPER",
+
   keywords: [
     "MOSCO Developer",
     "Full-stack developer",
@@ -24,6 +26,12 @@ export const metadata: Metadata = {
     "Supabase developer",
     "Nigeria"
   ],
+
+  appleWebApp: {
+    capable: true,
+    title: "MOSCO DEV",
+    statusBarStyle: "black-translucent"
+  },
 
   openGraph: {
     title: "MOSCO Developer | Building Digital Experiences",
@@ -35,6 +43,13 @@ export const metadata: Metadata = {
   }
 };
 
+export const viewport: Viewport = {
+  themeColor: "#07111f",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover"
+};
+
 export default function RootLayout({
   children
 }: Readonly<{
@@ -43,6 +58,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
+        <PWARegister />
         <Navbar />
         {children}
         <BackgroundMusic />
