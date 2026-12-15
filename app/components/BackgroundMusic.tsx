@@ -37,7 +37,7 @@ export default function BackgroundMusic() {
 
     let alive = true;
 
-    supabase
+supabase
       .from("site_music_tracks")
       .select("id,title,artist,public_url,sort_order")
       .eq("active", true)
@@ -49,7 +49,7 @@ export default function BackgroundMusic() {
       })
       .finally(() => {
         if (alive) setLoading(false);
-      });
+      });    
 
     return () => {
       alive = false;
