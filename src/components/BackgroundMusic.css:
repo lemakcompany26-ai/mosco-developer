@@ -1,0 +1,11 @@
+
+.background-music{position:fixed;bottom:18px;right:18px;z-index:9999;width:230px;padding:15px;background:#07152e;color:white;border:1px solid #168cff;border-radius:16px;text-align:center;box-shadow:0 5px 25px #0008;font-family:Arial}
+.music-icon{font-size:32px;color:#39a9ff}
+.background-music h3{font-size:12px;letter-spacing:1px}
+.music-buttons{display:flex;justify-content:center;gap:22px;margin:12px}
+.music-buttons button{background:#12345b;color:white;border:0;border-radius:50%;width:38px;height:38px;cursor:pointer}
+.music-buttons button:nth-child(2){background:#168cff}
+.music-admin{margin-top:15px;padding-top:12px;border-top:1px solid #345}
+.music-admin label{display:block;text-align:left;font-size:11px;margin:10px 0}
+.music-admin input{display:block;width:100%;margin-top:5px;font-size:10px}
+.music-admin p{font-size:11px;overflow-wrap:anywhere}
