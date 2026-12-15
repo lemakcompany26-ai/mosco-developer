@@ -1,4 +1,3 @@
-import BackgroundMusic from "./components/BackgroundMusic";
 import NewsPreview from "../components/NewsPreview";
 import type { Metadata } from "next";
 import Link from "next/link";
