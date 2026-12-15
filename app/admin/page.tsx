@@ -1,6 +1,6 @@
 "use client";
-
 import PaymentManagement from "./payment-management";
+import MusicManager from "./music-manager";
 import {
   useCallback,
   useEffect,
@@ -25,7 +25,8 @@ type Tab =
   | "news"
   | "services"
   | "trainings"
-  | "payments";
+  | "payments"
+  | "music";
 
 type Appointment = {
   id: string;
@@ -1121,7 +1122,8 @@ export default function AdminPage() {
     { key: "news", label: "News & updates", icon: "▤" },
     { key: "services", label: "Services & pricing", icon: "◇" },
     { key: "trainings", label: "Training academy", icon: "⌂", count: submittedApplications },
-    { key: "payments", label: "Payment management", icon: "₦" },
+    { key: "payments", label: "Payment management", icon: "₦" }, 
+    { key: "music", label: "Background music", icon: "♫" },
   ];
 
   const paginate = <T,>(items: T[]) => items.slice((recordPage - 1) * PAGE_SIZE, recordPage * PAGE_SIZE);
@@ -2208,8 +2210,23 @@ export default function AdminPage() {
                 </div>
               </div>
             )}
-
-            <footer className="mt-10 border-t border-white/[0.07] pt-5 text-center text-xs text-slate-600">
+            
+{/* ================================================================
+   TAB: BACKGROUND MUSIC
+================================================================ */}
+{tab === "music" && (
+  <div className="space-y-5">
+    <div className={UI.panel}>
+      <SectionHeading
+        title="Background music"
+        description="Upload and manage the music visitors hear on the MOSCO Developer website."
+      />
+      <MusicManager />
+    </div>
+  </div>
+)}
+            
+<footer className="mt-10 border-t border-white/[0.07] pt-5 text-center text-xs text-slate-600">
               MOSCO DEVELOPER · ADMIN CONTROL CENTER
             </footer>
           </div>
@@ -2289,5 +2306,3 @@ export default function AdminPage() {
     </main>
   );
 }
-
-```
