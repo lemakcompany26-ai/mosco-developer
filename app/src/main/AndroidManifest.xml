@@ -6,7 +6,7 @@
     <application
         android:allowBackup="false"
         android:label="MOSCO DEVELOPER"
-        android:icon="@mipmap/ic_launcher(1)"
+        android:icon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false"
         android:supportsRtl="true">
