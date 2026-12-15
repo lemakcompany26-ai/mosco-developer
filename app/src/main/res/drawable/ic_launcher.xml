@@ -1,0 +1,30 @@
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="512dp"
+    android:height="512dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+
+    <!-- Navy rounded background -->
+    <path
+        android:fillColor="#07111F"
+        android:pathData="M80,0 L432,0 Q512,0 512,80 L512,432 Q512,512 432,512 L80,512 Q0,512 0,432 L0,80 Q0,0 80,0 Z"/>
+
+    <!-- Electric blue M -->
+    <path
+        android:fillColor="#087BFF"
+        android:pathData="M95,365 L145,125 L205,125 L256,230 L307,125 L367,125 L417,365 L345,365 L320,220 L256,335 L192,220 L167,365 Z"/>
+
+    <!-- Orange orbit -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF9D00"
+        android:strokeWidth="17"
+        android:strokeLineCap="round"
+        android:pathData="M67,320 C150,405 355,390 442,175"/>
+
+    <!-- Small blue highlight -->
+    <path
+        android:fillColor="#29C5FF"
+        android:pathData="M145,125 L205,125 L256,230 L230,230 Z"/>
+</vector>
