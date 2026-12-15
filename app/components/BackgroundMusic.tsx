@@ -27,35 +27,58 @@ export default function BackgroundMusic() {
 
   const current = tracks[index];
 
+  // Load saved preferences and playlist.
   useEffect(() => {
     setMuted(localStorage.getItem("mosco-music-muted") === "true");
 
-    const savedVolume = Number(localStorage.getItem("mosco-music-volume"));
-    if (Number.isFinite(savedVolume) && savedVolume >= 0 && savedVolume <= 1) {
+    const savedVolume = Number(
+      localStorage.getItem("mosco-music-volume")
+    );
+
+    if (
+      Number.isFinite(savedVolume) &&
+      savedVolume >= 0 &&
+      savedVolume <= 1
+    ) {
       setVolume(savedVolume);
     }
 
     let alive = true;
 
-supabase
-      .from("site_music_tracks")
-      .select("id,title,artist,public_url,sort_order")
-      .eq("active", true)
-      .order("sort_order", { ascending: true })
-      .limit(3)
-      .then(({ data, error }) => {
-        if (error) console.error("Music playlist:", error.message);
-        if (alive) setTracks((data || []) as Track[]);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });    
+    const loadTracks = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("site_music_tracks")
+          .select("id,title,artist,public_url,sort_order")
+          .eq("active", true)
+          .order("sort_order", { ascending: true })
+          .limit(3);
+
+        if (error) {
+          console.error("Music playlist:", error.message);
+          return;
+        }
+
+        if (alive) {
+          setTracks((data || []) as Track[]);
+        }
+      } catch (error) {
+        console.error("Failed to load music:", error);
+      } finally {
+        if (alive) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadTracks();
 
     return () => {
       alive = false;
     };
   }, []);
 
+  // Apply volume and mute settings.
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -65,7 +88,9 @@ supabase
   }, [volume, muted]);
 
   const stopTimer = useCallback(() => {
-    if (timerRef.current) clearTimeout(timerRef.current);
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+    }
     timerRef.current = null;
   }, []);
 
@@ -75,6 +100,31 @@ supabase
     );
   }, [tracks.length]);
 
+  // Load a new audio source when the selected track changes.
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !current) return;
+
+    audio.src = current.public_url;
+    audio.load();
+  }, [current?.public_url]);
+
+  // Start or pause playback when state changes.
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !current) return;
+
+    if (playing) {
+      audio.play().catch((error) => {
+        console.error("Music playback failed:", error);
+        setPlaying(false);
+      });
+    } else {
+      audio.pause();
+    }
+  }, [playing, current?.id]);
+
+  // Rotate tracks after three minutes of playback.
   useEffect(() => {
     const audio = audioRef.current;
 
@@ -86,24 +136,11 @@ supabase
     stopTimer();
 
     timerRef.current = setTimeout(() => {
-      audio.pause();
       nextTrack();
     }, ROTATION_TIME);
 
     return stopTimer;
   }, [current?.id, playing, nextTrack, stopTimer]);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio || !current) return;
-
-    audio.src = current.public_url;
-    audio.load();
-
-    if (playing) {
-      audio.play().catch(() => setPlaying(false));
-    }
-  }, [current?.public_url]);
 
   const togglePlayback = async () => {
     const audio = audioRef.current;
@@ -118,7 +155,8 @@ supabase
     try {
       await audio.play();
       setPlaying(true);
-    } catch {
+    } catch (error) {
+      console.error("Unable to start music:", error);
       setPlaying(false);
     }
   };
@@ -166,7 +204,10 @@ supabase
           onClick={() => {
             const value = !muted;
             setMuted(value);
-            localStorage.setItem("mosco-music-muted", String(value));
+            localStorage.setItem(
+              "mosco-music-muted",
+              String(value)
+            );
           }}
           className="text-xs text-slate-300"
         >
@@ -183,7 +224,10 @@ supabase
           onChange={(event) => {
             const value = Number(event.target.value);
             setVolume(value);
-            localStorage.setItem("mosco-music-volume", String(value));
+            localStorage.setItem(
+              "mosco-music-volume",
+              String(value)
+            );
           }}
           className="min-w-0 flex-1 accent-blue-500"
         />
