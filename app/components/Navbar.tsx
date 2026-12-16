@@ -20,6 +20,11 @@ const links = [
   { name: "News & Updates", href: "/news", description: "Latest announcements and updates" },
   { name: "Contact", href: "/contact", description: "Start a project" },
   { name: "Trainings", href: "/trainings", description: "Explore training programmes" },
+  {
+  name: "Admin Dashboard",
+  href: "/admin",
+  description: "Administrator sign-in and management for only our secure 🔐 Mosco the ceo himself only"
+},
 ];
 
 export default function Navbar() {
