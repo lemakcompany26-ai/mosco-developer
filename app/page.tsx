@@ -95,7 +95,15 @@ export default function Home() {
       type="video/mp4"
     />
   </video>
-
+<a
+  href="https://bucket.appilix.com/app-apk-c138a040a07a4a67b36b4c3d8979d3b0-1797448533.apk"
+  target="_blank"
+  rel="noopener noreferrer"
+  className="button secondary"
+>
+  Download Android App ↓
+</a>
+        
   <div className="hero-overlay" />
 
         <div className="hero-content">
