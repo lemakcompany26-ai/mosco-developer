@@ -6,6 +6,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const links = [
+  {
+  name: "Download Android App",
+  href: "https://bucket.appilix.com/app-apk-c138a040a07a4a67b36b4c3d8979d3b0-1797448533.apk",
+  description: "Install the MOSCO DEVELOPER Android app"
+},
   { name: "Home", href: "/", description: "Welcome to MOSCO Developer" },
   { name: "About", href: "/about", description: "Learn about MOSCO Developer" },
   { name: "Services", href: "/services", description: "Explore development services" },
